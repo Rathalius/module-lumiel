@@ -27,6 +27,14 @@
             aria-selected="{{isConfigTab}}">
       <i class="fa-solid fa-warehouse"></i> {{localize "LUMIEL.GmDashboard.TabConfig"}}
     </button>
+    <button type="button"
+            class="lumiel-tab-btn {{#if isQuizzesTab}}is-active{{/if}}"
+            data-action="switchTab"
+            data-tab="quizzes"
+            role="tab"
+            aria-selected="{{isQuizzesTab}}">
+      <i class="fa-solid fa-diagram-project"></i> {{tabQuizzesLabel}}
+    </button>
   </nav>
 
   {{!-- ONGLET 1 : JOUEURS, RANGS & TITRES --}}
@@ -41,6 +49,9 @@
         <div class="lumiel-toolbar-actions">
           <button type="button" class="lumiel-btn" data-action="manageCatalogTitles">
             <i class="fa-solid fa-book-bookmark"></i> {{localize "LUMIEL.GmDashboard.ManageCatalogTitles"}}
+          </button>
+          <button type="button" class="lumiel-btn" data-action="openMessageHistory">
+            <i class="fa-solid fa-inbox"></i> {{localize "LUMIEL.GmDashboard.OpenHistory"}}
           </button>
           <button type="button" class="lumiel-btn" data-action="openBroadcastMessage">
             <i class="fa-solid fa-tower-broadcast"></i> {{localize "LUMIEL.GmDashboard.SendAllMessage"}}
@@ -238,6 +249,86 @@
           </div>
         {{/each}}
       </div>
+    </section>
+  {{/if}}
+
+  {{!-- ONGLET 4 : QCM PERSONNALISÉS & SKILL TREES --}}
+  {{#if isQuizzesTab}}
+    <section class="lumiel-panel">
+      <div class="lumiel-gm-toolbar">
+        <div>
+          <h3 class="lumiel-section-title"><i class="fa-solid fa-diagram-project"></i> {{localize "LUMIEL.GmDashboard.CustomQuizzesHeading"}}</h3>
+          <p class="lumiel-muted">{{localize "LUMIEL.GmDashboard.CustomQuizzesHint"}}</p>
+        </div>
+        <div class="lumiel-toolbar-actions">
+          <button type="button" class="lumiel-btn lumiel-btn-primary" data-action="createCustomQuiz">
+            <i class="fa-solid fa-plus"></i> {{localize "LUMIEL.GmDashboard.CreateCustomQuiz"}}
+          </button>
+        </div>
+      </div>
+
+      {{#if customQuizzes.length}}
+        <div class="lumiel-custom-quizzes-list">
+          {{#each customQuizzes as |qz|}}
+            <article class="lumiel-cq-card">
+              <div class="lumiel-cq-card-top">
+                <div>
+                  <strong class="lumiel-cq-title">{{qz.title}}</strong>
+                  <div class="lumiel-cq-meta">
+                    <span><i class="fa-solid fa-circle-question"></i> {{qz.questionsCount}} question(s)</span>
+                    <span>•</span>
+                    <span><i class="fa-solid fa-diagram-project"></i> {{qz.outcomesCount}} résultat(s)</span>
+                    {{#if qz.uniqueResults}}
+                      <span>•</span>
+                      <span class="lumiel-cq-unique-tag"><i class="fa-solid fa-lock"></i> Exclusifs ({{qz.claimedCount}}/{{qz.outcomesCount}} pris)</span>
+                    {{/if}}
+                  </div>
+                </div>
+
+                <div class="lumiel-gm-quick-btns">
+                  <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="sendCustomQuizAll" data-quiz-id="{{qz.id}}">
+                    <i class="fa-solid fa-paper-plane"></i> {{localize "LUMIEL.GmDashboard.SendQuizAll"}}
+                  </button>
+                  <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="sendCustomQuizOne" data-quiz-id="{{qz.id}}">
+                    <i class="fa-solid fa-user"></i> {{localize "LUMIEL.GmDashboard.SendQuizOne"}}
+                  </button>
+                  <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="editCustomQuiz" data-quiz-id="{{qz.id}}">
+                    <i class="fa-solid fa-pen-to-square"></i> {{localize "LUMIEL.GmDashboard.EditCustomQuiz"}}
+                  </button>
+                  <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="previewCustomQuiz" data-quiz-id="{{qz.id}}">
+                    <i class="fa-solid fa-eye"></i> {{localize "LUMIEL.GmDashboard.PreviewCustomQuiz"}}
+                  </button>
+                  <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="resetCustomQuiz" data-quiz-id="{{qz.id}}" title="{{localize 'LUMIEL.GmDashboard.ResetCustomQuiz'}}">
+                    <i class="fa-solid fa-rotate-left"></i>
+                  </button>
+                  <button type="button" class="lumiel-btn lumiel-btn-danger lumiel-btn-sm" data-action="deleteCustomQuiz" data-quiz-id="{{qz.id}}" title="{{localize 'LUMIEL.GmDashboard.DeleteCustomQuiz'}}">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </div>
+              </div>
+
+              {{#if qz.outcomes.length}}
+                <div class="lumiel-cq-outcomes-strip">
+                  {{#each qz.outcomes as |out|}}
+                    <span class="lumiel-cq-outcome-chip {{#if out.isClaimed}}is-claimed{{else}}is-free{{/if}}" style="--lumiel-outcome-color: {{out.color}};">
+                      <i class="fa-solid {{#if out.isClaimed}}fa-lock{{else}}fa-lock-open{{/if}}"></i>
+                      <strong>{{out.name}}</strong>
+                      {{#if out.docsCount}}<small>({{out.docsCount}} doc)</small>{{/if}}
+                      {{#if out.isClaimed}}
+                        <small>— {{out.claimerLabel}}</small>
+                      {{else}}
+                        <small>— Libre</small>
+                      {{/if}}
+                    </span>
+                  {{/each}}
+                </div>
+              {{/if}}
+            </article>
+          {{/each}}
+        </div>
+      {{else}}
+        <p class="lumiel-muted">{{localize "LUMIEL.GmDashboard.NoCustomQuizzes"}}</p>
+      {{/if}}
     </section>
   {{/if}}
 </div>

@@ -21,7 +21,11 @@ export class SystemMessageApp extends HandlebarsApplicationMixin(ApplicationV2) 
       height: "auto"
     },
     actions: {
-      acknowledge: SystemMessageApp.#onAcknowledge
+      acknowledge: SystemMessageApp.#onAcknowledge,
+      toggleReply: SystemMessageApp.#onToggleReply,
+      sendInlineReply: SystemMessageApp.#onSendInlineReply,
+      replyToPlayer: SystemMessageApp.#onReplyToPlayer,
+      openHistory: SystemMessageApp.#onOpenHistory
     }
   };
 
@@ -36,6 +40,7 @@ export class SystemMessageApp extends HandlebarsApplicationMixin(ApplicationV2) 
     super(options);
     this.messageData = messageData ?? {};
     this.styleInfo = getSystemMessageStyle(this.messageData.style);
+    this.isReplying = false;
   }
 
   get title() {
@@ -86,7 +91,13 @@ export class SystemMessageApp extends HandlebarsApplicationMixin(ApplicationV2) 
     const footer = String(this.messageData?.footer ?? "").trim();
     const recipientLabel = String(this.messageData?.recipientLabel ?? "").trim() || "Tous les joueurs";
     const isPrivate = Boolean(this.messageData?.isPrivate);
-    const sentAt = String(this.messageData?.sentAt ?? "").trim();
+    const sentAt = String(this.messageData?.sentDateTime || this.messageData?.sentAt || "").trim();
+    const direction = this.messageData?.direction || "gm-to-player";
+    const isFromPlayer = direction === "player-to-gm";
+    const senderName = String(this.messageData?.senderName ?? "").trim() || (isFromPlayer ? "Joueur" : "SYSTÈME");
+    const replyToTitle = String(this.messageData?.replyToTitle ?? "").trim();
+    const canReplyAsPlayer = Boolean(!game.user?.isGM && !isFromPlayer);
+    const canReplyAsGM = Boolean(game.user?.isGM && isFromPlayer && this.messageData?.senderUserId);
 
     return {
       header,
@@ -96,6 +107,12 @@ export class SystemMessageApp extends HandlebarsApplicationMixin(ApplicationV2) 
       recipientLabel,
       isPrivate,
       sentAt,
+      direction,
+      isFromPlayer,
+      senderName,
+      replyToTitle,
+      canReplyAsPlayer,
+      canReplyAsGM,
       style: this.styleInfo,
       isGlitch: Boolean(this.styleInfo.glitch)
     };
@@ -107,11 +124,84 @@ export class SystemMessageApp extends HandlebarsApplicationMixin(ApplicationV2) 
       this.element.dataset.lumielStyle = this.styleInfo.id;
       this.element.style.setProperty("--lumiel-msg-color", this.styleInfo.color);
       this.element.style.setProperty("--lumiel-msg-glow", this.styleInfo.glow);
+
+      const textarea = this.element.querySelector("textarea[name='inlineReplyBody']");
+      if (textarea && !textarea.dataset.lumielBound) {
+        textarea.dataset.lumielBound = "1";
+        textarea.addEventListener("keydown", (event) => {
+          if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+            event.preventDefault();
+            this.#submitInlineReply();
+          }
+        });
+      }
+    }
+  }
+
+  async #submitInlineReply() {
+    if (this.isReplying || !this.element) return;
+    const textarea = this.element.querySelector("textarea[name='inlineReplyBody']");
+    const body = textarea?.value ?? "";
+    const api = game.modules.get(MODULE_ID)?.api;
+    if (!api?.sendPlayerMessageToAdmin) return;
+
+    const baseTitle = String(this.messageData?.title || this.messageData?.header || "").trim();
+    const replyTitle = baseTitle
+      ? (baseTitle.startsWith("Re:") ? baseTitle : `Re: ${baseTitle}`)
+      : "Réponse à l'Administrateur";
+
+    this.isReplying = true;
+    try {
+      const sent = await api.sendPlayerMessageToAdmin({
+        title: replyTitle,
+        body,
+        replyToId: this.messageData?.id ?? null,
+        replyToTitle: baseTitle
+      });
+      if (sent) {
+        await this.close();
+      }
+    } finally {
+      this.isReplying = false;
     }
   }
 
   static async #onAcknowledge() {
     playSystemSound("notify");
     await this.close();
+  }
+
+  static async #onToggleReply() {
+    const box = this.element?.querySelector("[data-lumiel-inline-reply]");
+    if (!box) return;
+    box.hidden = !box.hidden;
+    if (!box.hidden) {
+      box.querySelector("textarea[name='inlineReplyBody']")?.focus();
+    }
+    this.setPosition?.({ height: "auto" });
+  }
+
+  static async #onSendInlineReply() {
+    await this.#submitInlineReply();
+  }
+
+  static async #onReplyToPlayer() {
+    if (!game.user?.isGM) return;
+    const senderUserId = this.messageData?.senderUserId;
+    if (!senderUserId) return;
+    const api = game.modules.get(MODULE_ID)?.api;
+    api?.openSystemMessageComposer?.({
+      target: `user:${senderUserId}`,
+      user: game.users.get(senderUserId) ?? null,
+      replyTo: {
+        id: this.messageData?.id ?? null,
+        title: this.messageData?.title || this.messageData?.header || "Demande joueur",
+        senderName: this.messageData?.senderName || "Joueur"
+      }
+    });
+  }
+
+  static async #onOpenHistory() {
+    game.modules.get(MODULE_ID)?.api?.openMessageHistory?.();
   }
 }

@@ -1,0 +1,155 @@
+<div class="lumiel-hud-shell lumiel-history-shell">
+  <div class="lumiel-scanlines" aria-hidden="true"></div>
+
+  {{!-- Barre d'outils --}}
+  <section class="lumiel-panel lumiel-history-toolbar-panel">
+    <div class="lumiel-gm-toolbar">
+      <div class="lumiel-filter-chips">
+        {{#each filters as |flt|}}
+          <button type="button"
+                  class="lumiel-filter-chip {{#if flt.active}}is-active{{/if}}"
+                  data-action="setFilter"
+                  data-filter-id="{{flt.id}}">
+            {{flt.label}}
+          </button>
+        {{/each}}
+      </div>
+
+      <div class="lumiel-toolbar-actions">
+        {{#if isGM}}
+          {{#if playerFilterOptions.length}}
+            <select class="lumiel-select" data-lumiel-player-filter aria-label="{{localize 'LUMIEL.MessageHistory.FilterByPlayer'}}">
+              <option value="">{{localize "LUMIEL.MessageHistory.AllPlayersFilter"}}</option>
+              {{#each playerFilterOptions as |pl|}}
+                <option value="{{pl.id}}" {{#if pl.selected}}selected{{/if}}>{{pl.label}}</option>
+              {{/each}}
+            </select>
+          {{/if}}
+          <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="openGmComposer">
+            <i class="fa-solid fa-tower-broadcast"></i> {{localize "LUMIEL.MessageHistory.NewSystemMessage"}}
+          </button>
+          {{#if hasAnyHistory}}
+            <button type="button" class="lumiel-btn lumiel-btn-danger lumiel-btn-sm" data-action="clearHistory">
+              <i class="fa-solid fa-trash"></i> {{localize "LUMIEL.MessageHistory.ClearButton"}}
+            </button>
+          {{/if}}
+        {{else}}
+          <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="toggleRequestForm">
+            <i class="fa-solid fa-paper-plane"></i> {{localize "LUMIEL.MessageHistory.ContactAdminButton"}}
+          </button>
+        {{/if}}
+      </div>
+    </div>
+
+    {{!-- Formulaire joueur : Demande privée à l'Admin --}}
+    {{#if showRequestForm}}
+      <div class="lumiel-player-request-box">
+        <div class="lumiel-request-box-head">
+          <span><i class="fa-solid fa-user-shield"></i> {{localize "LUMIEL.MessageHistory.PlayerRequestHeading"}}</span>
+          <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="toggleRequestForm">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        {{#if pendingReplyTo}}
+          <div class="lumiel-reply-context">
+            <span><i class="fa-solid fa-reply"></i> {{localize "LUMIEL.SystemMessage.ReplyingToLabel"}} « {{pendingReplyTo.title}} »</span>
+            <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="clearReplyContext" title="Retirer">×</button>
+          </div>
+        {{/if}}
+
+        <div class="lumiel-form-field">
+          <input type="text"
+                 name="requestTitle"
+                 class="lumiel-input"
+                 placeholder="{{localize 'LUMIEL.MessageHistory.RequestTitlePlaceholder'}}" />
+        </div>
+
+        <div class="lumiel-form-field">
+          <textarea name="requestBody"
+                    class="lumiel-textarea"
+                    rows="3"
+                    placeholder="{{localize 'LUMIEL.MessageHistory.RequestBodyPlaceholder'}}"></textarea>
+        </div>
+
+        <div class="lumiel-request-actions">
+          <small class="lumiel-muted">{{localize "LUMIEL.SystemMessage.CtrlEnterHint"}}</small>
+          <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="sendPlayerRequest">
+            <i class="fa-solid fa-paper-plane"></i> {{localize "LUMIEL.MessageHistory.SendRequestButton"}}
+          </button>
+        </div>
+      </div>
+    {{/if}}
+  </section>
+
+  {{!-- Liste chronologique des messages --}}
+  <section class="lumiel-panel lumiel-history-list-panel">
+    <h3 class="lumiel-section-title"><i class="fa-solid fa-clock-rotate-left"></i> {{localize "LUMIEL.MessageHistory.HistoryHeading"}}</h3>
+
+    {{#if messages.length}}
+      <div class="lumiel-history-list">
+        {{#each messages as |msg|}}
+          <article class="lumiel-history-card {{#if msg.isFromPlayer}}is-player-request{{/if}}"
+                   style="--lumiel-msg-color: {{msg.style.color}}; --lumiel-msg-glow: {{msg.style.glow}};">
+            <div class="lumiel-history-card-top">
+              <div class="lumiel-history-card-id">
+                <span class="lumiel-history-icon"><i class="{{msg.style.icon}}"></i></span>
+                <div>
+                  <div class="lumiel-history-kicker">{{msg.header}}</div>
+                  <strong class="lumiel-history-title">{{msg.title}}</strong>
+                </div>
+              </div>
+
+              <div class="lumiel-history-badges">
+                {{#if msg.isFromPlayer}}
+                  <span class="lumiel-sysmsg-badge is-private"><i class="fa-solid fa-user-astronaut"></i> {{msg.senderName}} → Admin</span>
+                {{else}}
+                  <span class="lumiel-sysmsg-badge">
+                    <i class="fa-solid {{#if msg.isPrivate}}fa-user-lock{{else}}fa-users{{/if}}"></i>
+                    {{msg.recipientLabel}}
+                  </span>
+                {{/if}}
+                {{#if msg.timeDisplay}}
+                  <span class="lumiel-sysmsg-time">{{msg.timeDisplay}}</span>
+                {{/if}}
+              </div>
+            </div>
+
+            {{#if msg.replyToTitle}}
+              <div class="lumiel-reply-context is-compact">
+                <span><i class="fa-solid fa-reply"></i> {{localize "LUMIEL.SystemMessage.ReplyingToLabel"}} « {{msg.replyToTitle}} »</span>
+              </div>
+            {{/if}}
+
+            <div class="lumiel-history-body">{{msg.body}}</div>
+
+            {{#if msg.footer}}
+              <div class="lumiel-sysmsg-footer">
+                <i class="fa-solid fa-terminal"></i>
+                <span>{{msg.footer}}</span>
+              </div>
+            {{/if}}
+
+            <div class="lumiel-history-actions">
+              <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="reopenPopup" data-message-id="{{msg.id}}">
+                <i class="fa-solid fa-up-right-from-square"></i> {{localize "LUMIEL.MessageHistory.PopupButton"}}
+              </button>
+              {{#if msg.canReply}}
+                <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="replyMessage" data-message-id="{{msg.id}}">
+                  <i class="fa-solid fa-reply"></i> {{localize "LUMIEL.MessageHistory.ReplyButton"}}
+                </button>
+              {{/if}}
+              {{#if ../isGM}}
+                <button type="button" class="lumiel-btn lumiel-btn-danger lumiel-btn-sm" data-action="deleteMessage" data-message-id="{{msg.id}}" title="{{localize 'LUMIEL.MessageHistory.DeleteButton'}}">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              {{/if}}
+            </div>
+          </article>
+        {{/each}}
+      </div>
+    {{else}}
+      <p class="lumiel-muted">{{localize "LUMIEL.MessageHistory.EmptyHistory"}}</p>
+    {{/if}}
+  </section>
+</div>

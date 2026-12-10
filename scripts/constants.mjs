@@ -1,6 +1,8 @@
 export const MODULE_ID = "module-lumiel";
 export const SOCKET_NAME = "module.module-lumiel";
 export const QUERY_FETCH_CLASS = "module-lumiel.fetchClassData";
+export const QUERY_SUBMIT_PLAYER_MESSAGE = "module-lumiel.submitPlayerMessage";
+export const QUERY_CLAIM_CUSTOM_QUIZ_OUTCOME = "module-lumiel.claimCustomQuizOutcome";
 export const TROLL_PACK_NAME = "lumiel-classes-debiles";
 export const TROLL_PACK_ID = `world.${TROLL_PACK_NAME}`;
 export const TROLL_PACK_SCHEMA_VERSION = 5;
@@ -461,7 +463,20 @@ export const SYSTEM_MESSAGE_STYLES = [
   }
 ];
 
+export const PLAYER_REQUEST_STYLE = {
+  id: "player",
+  label: "Demande Joueur",
+  defaultHeader: "TRANSMISSION JOUEUR // DEMANDE PRIVÉE",
+  defaultTitle: "Demande à l'Administrateur",
+  icon: "fa-solid fa-user-astronaut",
+  color: "#a855f7",
+  glow: "rgba(168, 85, 247, 0.55)",
+  sound: "title",
+  glitch: false
+};
+
 export function getSystemMessageStyle(styleId) {
+  if (styleId === PLAYER_REQUEST_STYLE.id) return PLAYER_REQUEST_STYLE;
   return SYSTEM_MESSAGE_STYLES.find((s) => s.id === styleId) ?? SYSTEM_MESSAGE_STYLES[0];
 }
 

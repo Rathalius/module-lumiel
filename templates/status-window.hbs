@@ -199,9 +199,14 @@
 
   {{!-- Pied / Contrôles rapides MJ & Fiche --}}
   <footer class="lumiel-status-footer">
-    <button type="button" class="lumiel-btn" data-action="openCharacterSheet">
-      <i class="fa-solid fa-scroll"></i> {{localize "LUMIEL.StatusWindow.OpenSheetButton"}}
-    </button>
+    <div class="lumiel-toolbar-actions">
+      <button type="button" class="lumiel-btn" data-action="openCharacterSheet">
+        <i class="fa-solid fa-scroll"></i> {{localize "LUMIEL.StatusWindow.OpenSheetButton"}}
+      </button>
+      <button type="button" class="lumiel-btn" data-action="openMessageHistory">
+        <i class="fa-solid fa-inbox"></i> {{localize "LUMIEL.StatusWindow.OpenInboxButton"}}
+      </button>
+    </div>
 
     {{#if isGM}}
       <div class="lumiel-gm-inline">

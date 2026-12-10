@@ -65,6 +65,7 @@ export class SystemMessageComposerApp extends HandlebarsApplicationMixin(Applica
     },
     actions: {
       selectStyle: SystemMessageComposerApp.#onSelectStyle,
+      clearReplyContext: SystemMessageComposerApp.#onClearReplyContext,
       sendMessage: SystemMessageComposerApp.#onSendMessage,
       closeComposer: SystemMessageComposerApp.#onCloseComposer
     }
@@ -80,12 +81,13 @@ export class SystemMessageComposerApp extends HandlebarsApplicationMixin(Applica
     super(options);
     this.selectedTarget = options.initialTarget || "all";
     this.selectedStyle = options.initialStyle || "system";
+    this.replyTo = options.replyTo ?? null;
     this.isSending = false;
   }
 
   /**
    * Ouvre (ou ramène au premier plan) le compositeur de Message Système.
-   * Accepte `{ target, actor, user, style }` ou directement un Actor / User / string.
+   * Accepte `{ target, actor, user, style, replyTo }` ou directement un Actor / User / string.
    * @param {object|Actor|User|string} rawOptions
    * @returns {SystemMessageComposerApp|null}
    */
@@ -108,6 +110,7 @@ export class SystemMessageComposerApp extends HandlebarsApplicationMixin(Applica
 
     const initialTarget = resolveInitialTarget(opts);
     const initialStyle = opts.style ? getSystemMessageStyle(opts.style).id : null;
+    const replyTo = opts.replyTo ?? null;
 
     const instances = typeof SystemMessageComposerApp.instances === "function"
       ? SystemMessageComposerApp.instances()
@@ -118,6 +121,7 @@ export class SystemMessageComposerApp extends HandlebarsApplicationMixin(Applica
     for (const app of instances) {
       app.selectedTarget = initialTarget;
       if (initialStyle) app.selectedStyle = initialStyle;
+      app.replyTo = replyTo;
       Promise.resolve(app.render({ force: true }))
         .then(() => app.bringToFront?.())
         .catch((err) => {
@@ -128,7 +132,8 @@ export class SystemMessageComposerApp extends HandlebarsApplicationMixin(Applica
 
     const app = new SystemMessageComposerApp({
       initialTarget,
-      initialStyle: initialStyle || "system"
+      initialStyle: initialStyle || "system",
+      replyTo
     });
     Promise.resolve(app.render({ force: true }))
       .then(() => app.bringToFront?.())
@@ -178,7 +183,8 @@ export class SystemMessageComposerApp extends HandlebarsApplicationMixin(Applica
       isAllSelected: this.selectedTarget === "all",
       recipientOptions,
       styles,
-      currentStyle
+      currentStyle,
+      replyTo: this.replyTo
     };
   }
 
@@ -229,16 +235,24 @@ export class SystemMessageComposerApp extends HandlebarsApplicationMixin(Applica
         title,
         body,
         footer,
+        replyToId: this.replyTo?.id ?? null,
+        replyToTitle: this.replyTo?.title ?? "",
         playSound,
         showSelfPreview,
         postToChat
       });
       if (result) {
+        this.replyTo = null;
         await this.close();
       }
     } finally {
       this.isSending = false;
     }
+  }
+
+  static async #onClearReplyContext() {
+    this.replyTo = null;
+    this.element?.querySelector("[data-lumiel-reply-context]")?.remove();
   }
 
   static async #onSelectStyle(event, target) {

@@ -6,6 +6,13 @@
   </header>
 
   <section class="lumiel-panel lumiel-composer-panel">
+    {{#if replyTo}}
+      <div class="lumiel-reply-context" data-lumiel-reply-context>
+        <span><i class="fa-solid fa-reply"></i> {{localize "LUMIEL.SystemMessage.ReplyingToLabel"}} « {{replyTo.title}} »{{#if replyTo.senderName}} ({{replyTo.senderName}}){{/if}}</span>
+        <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="clearReplyContext" title="Retirer">×</button>
+      </div>
+    {{/if}}
+
     <div class="lumiel-form-field">
       <label for="lumiel-msg-target"><i class="fa-solid fa-bullseye"></i> {{localize "LUMIEL.SystemMessage.RecipientLabel"}}</label>
       <select id="lumiel-msg-target" name="msgTarget" class="lumiel-select">

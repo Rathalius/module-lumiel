@@ -1,0 +1,239 @@
+<div class="lumiel-hud-shell lumiel-editor-shell">
+  <div class="lumiel-scanlines" aria-hidden="true"></div>
+
+  <nav class="lumiel-tabs-bar" role="tablist">
+    <button type="button"
+            class="lumiel-tab-btn {{#if isSettingsTab}}is-active{{/if}}"
+            data-action="switchTab"
+            data-tab="settings"
+            role="tab"
+            aria-selected="{{isSettingsTab}}">
+      <i class="fa-solid fa-sliders"></i> {{localize "LUMIEL.CustomQuizEditor.TabSettings"}}
+    </button>
+    <button type="button"
+            class="lumiel-tab-btn {{#if isOutcomesTab}}is-active{{/if}}"
+            data-action="switchTab"
+            data-tab="outcomes"
+            role="tab"
+            aria-selected="{{isOutcomesTab}}">
+      <i class="fa-solid fa-diagram-project"></i> {{localize "LUMIEL.CustomQuizEditor.TabOutcomes" count=outcomesCount}}
+    </button>
+    <button type="button"
+            class="lumiel-tab-btn {{#if isQuestionsTab}}is-active{{/if}}"
+            data-action="switchTab"
+            data-tab="questions"
+            role="tab"
+            aria-selected="{{isQuestionsTab}}">
+      <i class="fa-solid fa-clipboard-question"></i> {{localize "LUMIEL.CustomQuizEditor.TabQuestions" count=questionsCount}}
+    </button>
+  </nav>
+
+  {{!-- ONGLET 1 : PARAMÈTRES --}}
+  {{#if isSettingsTab}}
+    <section class="lumiel-panel lumiel-editor-panel">
+      <div class="lumiel-form-field">
+        <label for="lumiel-cq-title">{{localize "LUMIEL.CustomQuizEditor.TitleLabel"}}</label>
+        <input id="lumiel-cq-title" type="text" name="quizTitle" class="lumiel-input" value="{{quiz.title}}" />
+      </div>
+
+      <div class="lumiel-form-field">
+        <label for="lumiel-cq-intro">{{localize "LUMIEL.CustomQuizEditor.IntroLabel"}}</label>
+        <textarea id="lumiel-cq-intro" name="introText" class="lumiel-textarea" rows="4" placeholder="{{localize 'LUMIEL.CustomQuizEditor.IntroPlaceholder'}}">{{quiz.introText}}</textarea>
+      </div>
+
+      <div class="lumiel-form-field">
+        <label for="lumiel-cq-ownership">{{localize "LUMIEL.CustomQuizEditor.OwnershipLabel"}}</label>
+        <select id="lumiel-cq-ownership" name="ownershipLevel" class="lumiel-select">
+          {{#each ownershipChoices as |ch|}}
+            <option value="{{ch.value}}" {{#if ch.selected}}selected{{/if}}>{{ch.label}}</option>
+          {{/each}}
+        </select>
+      </div>
+
+      <div class="lumiel-editor-checks">
+        <label class="lumiel-checkbox-label">
+          <input type="checkbox" name="uniqueResults" {{#if quiz.uniqueResults}}checked{{/if}} />
+          <span>{{localize "LUMIEL.CustomQuizEditor.UniqueResultsLabel"}}</span>
+        </label>
+        <label class="lumiel-checkbox-label">
+          <input type="checkbox" name="postToChat" {{#if quiz.postToChat}}checked{{/if}} />
+          <span>{{localize "LUMIEL.CustomQuizEditor.PostToChatLabel"}}</span>
+        </label>
+      </div>
+    </section>
+  {{/if}}
+
+  {{!-- ONGLET 2 : RÉSULTATS & SKILL TREES --}}
+  {{#if isOutcomesTab}}
+    <section class="lumiel-panel lumiel-editor-panel">
+      <div class="lumiel-gm-toolbar">
+        <p class="lumiel-muted">{{localize "LUMIEL.CustomQuizEditor.OutcomesHint"}}</p>
+        <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="addOutcome">
+          <i class="fa-solid fa-plus"></i> {{localize "LUMIEL.CustomQuizEditor.AddOutcomeButton"}}
+        </button>
+      </div>
+
+      <div class="lumiel-editor-list">
+        {{#each outcomes as |out|}}
+          <article class="lumiel-outcome-card" data-lumiel-outcome-card="{{out.id}}" style="--lumiel-outcome-color: {{out.color}};">
+            <div class="lumiel-outcome-head">
+              <div class="lumiel-outcome-head-left">
+                <input type="color" name="outcomeColor" value="{{out.color}}" title="Couleur" class="lumiel-color-input" />
+                <input type="text" name="outcomeName" value="{{out.name}}" class="lumiel-input lumiel-outcome-name-input" placeholder="{{localize 'LUMIEL.CustomQuizEditor.OutcomeNamePlaceholder'}}" />
+              </div>
+
+              <div class="lumiel-outcome-head-right">
+                {{#if out.hasClaimer}}
+                  <span class="lumiel-claim-badge is-claimed">
+                    <i class="fa-solid fa-lock"></i> Attribué : {{out.claimerLabel}}
+                  </span>
+                  <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="unclaimOutcome" data-outcome-id="{{out.id}}">
+                    {{localize "LUMIEL.CustomQuizEditor.UnclaimButton"}}
+                  </button>
+                {{else}}
+                  <span class="lumiel-claim-badge is-free">
+                    <i class="fa-solid fa-lock-open"></i> {{localize "LUMIEL.CustomQuizEditor.AvailableBadge"}}
+                  </span>
+                {{/if}}
+                <button type="button" class="lumiel-btn lumiel-btn-danger lumiel-btn-sm" data-action="removeOutcome" data-outcome-id="{{out.id}}" title="{{localize 'LUMIEL.CustomQuizEditor.RemoveOutcome'}}">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="lumiel-form-grid">
+              <div class="lumiel-form-field">
+                <label>{{localize "LUMIEL.CustomQuizEditor.TaglineLabel"}}</label>
+                <input type="text" name="outcomeTagline" class="lumiel-input" value="{{out.tagline}}" placeholder="{{localize 'LUMIEL.CustomQuizEditor.TaglinePlaceholder'}}" />
+              </div>
+              <div class="lumiel-form-field">
+                <label>{{localize "LUMIEL.CustomQuizEditor.GrantTitleLabel"}}</label>
+                <input type="text" name="outcomeTitle" class="lumiel-input" value="{{out.grantTitle}}" placeholder="{{localize 'LUMIEL.CustomQuizEditor.GrantTitlePlaceholder'}}" />
+              </div>
+            </div>
+
+            <div class="lumiel-form-field">
+              <label>{{localize "LUMIEL.CustomQuizEditor.OutcomeDescLabel"}}</label>
+              <textarea name="outcomeDesc" class="lumiel-textarea" rows="2" placeholder="{{localize 'LUMIEL.CustomQuizEditor.OutcomeDescPlaceholder'}}">{{out.description}}</textarea>
+            </div>
+
+            {{!-- Zone glisser-déposer Skill Tree / Journal / Objet --}}
+            <div class="lumiel-dropzone" data-lumiel-drop-outcome="{{out.id}}">
+              <i class="fa-solid fa-hand-holding-magic"></i>
+              <span>{{localize "LUMIEL.CustomQuizEditor.DropzoneHint"}}</span>
+            </div>
+
+            {{#if ../worldJournals.length}}
+              <div class="lumiel-journal-picker-row">
+                <select class="lumiel-select" data-pick-journal="{{out.id}}">
+                  <option value="">{{localize "LUMIEL.CustomQuizEditor.PickJournalPlaceholder"}}</option>
+                  {{#each ../worldJournals as |jr|}}
+                    <option value="{{jr.uuid}}">{{jr.name}}</option>
+                  {{/each}}
+                </select>
+                <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="addLinkedDocFromSelect" data-outcome-id="{{out.id}}">
+                  <i class="fa-solid fa-plus"></i> {{localize "LUMIEL.CustomQuizEditor.AddDocButton"}}
+                </button>
+              </div>
+            {{/if}}
+
+            {{#if out.linkedDocs.length}}
+              <div class="lumiel-linked-docs-list">
+                {{#each out.linkedDocs as |doc|}}
+                  <div class="lumiel-linked-doc-pill">
+                    <img src="{{doc.img}}" alt="" />
+                    <span class="doc-name">{{doc.name}}</span>
+                    <span class="doc-mode">{{doc.grantModeLabel}}</span>
+                    <button type="button"
+                            class="lumiel-btn lumiel-btn-sm"
+                            data-action="removeLinkedDoc"
+                            data-outcome-id="{{out.id}}"
+                            data-doc-uuid="{{doc.uuid}}">×</button>
+                  </div>
+                {{/each}}
+              </div>
+            {{/if}}
+          </article>
+        {{/each}}
+      </div>
+    </section>
+  {{/if}}
+
+  {{!-- ONGLET 3 : QUESTIONS & POINTS --}}
+  {{#if isQuestionsTab}}
+    <section class="lumiel-panel lumiel-editor-panel">
+      <div class="lumiel-gm-toolbar">
+        <p class="lumiel-muted">{{localize "LUMIEL.CustomQuizEditor.QuestionsHint"}}</p>
+        <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="addQuestion">
+          <i class="fa-solid fa-plus"></i> {{localize "LUMIEL.CustomQuizEditor.AddQuestionButton"}}
+        </button>
+      </div>
+
+      <div class="lumiel-editor-list">
+        {{#each questions as |q|}}
+          <article class="lumiel-question-editor-card" data-lumiel-question-card="{{q.id}}">
+            <div class="lumiel-question-editor-head">
+              <strong>{{localize "LUMIEL.CustomQuizEditor.QuestionHeading" index=q.index}}</strong>
+              <div class="lumiel-gm-quick-btns">
+                <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="moveQuestionUp" data-question-id="{{q.id}}" {{#if q.isFirst}}disabled{{/if}} title="Monter">
+                  <i class="fa-solid fa-arrow-up"></i>
+                </button>
+                <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="moveQuestionDown" data-question-id="{{q.id}}" {{#if q.isLast}}disabled{{/if}} title="Descendre">
+                  <i class="fa-solid fa-arrow-down"></i>
+                </button>
+                <button type="button" class="lumiel-btn lumiel-btn-danger lumiel-btn-sm" data-action="removeQuestion" data-question-id="{{q.id}}" title="Supprimer">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </div>
+
+            <textarea name="questionPrompt" class="lumiel-textarea" rows="2" placeholder="{{localize 'LUMIEL.CustomQuizEditor.QuestionPromptPlaceholder'}}">{{q.prompt}}</textarea>
+
+            <div class="lumiel-options-editor-list">
+              {{#each q.options as |opt|}}
+                <div class="lumiel-option-editor-row" data-lumiel-option-row="{{opt.id}}">
+                  <div class="lumiel-option-inputs">
+                    <input type="text" name="optionText" class="lumiel-input" value="{{opt.text}}" placeholder="{{localize 'LUMIEL.CustomQuizEditor.OptionTextPlaceholder'}}" />
+                    <input type="text" name="optionQuip" class="lumiel-input" value="{{opt.quip}}" placeholder="{{localize 'LUMIEL.CustomQuizEditor.OptionQuipPlaceholder'}}" />
+                    <button type="button" class="lumiel-btn lumiel-btn-danger lumiel-btn-sm" data-action="removeOption" data-question-id="{{q.id}}" data-option-id="{{opt.id}}" title="Supprimer réponse">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  </div>
+
+                  {{#if opt.weightChips.length}}
+                    <div class="lumiel-weights-row">
+                      {{#each opt.weightChips as |wc|}}
+                        <label class="lumiel-weight-chip {{#if wc.isPositive}}is-positive{{/if}}" style="--lumiel-outcome-color: {{wc.color}};">
+                          <span>{{wc.outcomeName}}</span>
+                          <input type="number" min="0" max="10" value="{{wc.value}}" data-weight-outcome="{{wc.outcomeId}}" />
+                        </label>
+                      {{/each}}
+                    </div>
+                  {{/if}}
+                </div>
+              {{/each}}
+            </div>
+
+            <div>
+              <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="addOption" data-question-id="{{q.id}}">
+                <i class="fa-solid fa-plus"></i> {{localize "LUMIEL.CustomQuizEditor.AddOptionButton"}}
+              </button>
+            </div>
+          </article>
+        {{/each}}
+      </div>
+    </section>
+  {{/if}}
+
+  <footer class="lumiel-composer-actions">
+    <button type="button" class="lumiel-btn" data-action="closeEditor">
+      <i class="fa-solid fa-xmark"></i> {{localize "LUMIEL.CustomQuizEditor.CloseButton"}}
+    </button>
+    <button type="button" class="lumiel-btn" data-action="previewQuiz">
+      <i class="fa-solid fa-eye"></i> {{localize "LUMIEL.CustomQuizEditor.PreviewButton"}}
+    </button>
+    <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-lg" data-action="saveQuiz">
+      <i class="fa-solid fa-floppy-disk"></i> {{localize "LUMIEL.CustomQuizEditor.SaveButton"}}
+    </button>
+  </footer>
+</div>

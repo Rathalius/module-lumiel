@@ -2,6 +2,7 @@ import {
   MODULE_ID,
   SOCKET_NAME,
   QUERY_FETCH_CLASS,
+  QUERY_SUBMIT_PLAYER_MESSAGE,
   getLumielData,
   getRankInfo,
   getRarityInfo,
@@ -17,8 +18,10 @@ export const liveQuizProgress = new Map();
 
 export const SOCKET_EVENTS = {
   OPEN_QUIZ: "OPEN_QUIZ",
+  OPEN_CUSTOM_QUIZ: "OPEN_CUSTOM_QUIZ",
   SYSTEM_ALERT: "SYSTEM_ALERT",
   SYSTEM_MESSAGE: "SYSTEM_MESSAGE",
+  ADMIN_PLAYER_MESSAGE: "ADMIN_PLAYER_MESSAGE",
   QUIZ_PROGRESS: "QUIZ_PROGRESS",
   QUIZ_COMPLETED: "QUIZ_COMPLETED",
   GM_APPLY_FLAGS: "GM_APPLY_FLAGS"
@@ -62,6 +65,10 @@ export function registerQueries() {
       return null;
     }
   };
+
+  CONFIG.queries[QUERY_SUBMIT_PLAYER_MESSAGE] = async (payload) => {
+    return handleSubmittedPlayerMessage(payload);
+  };
 }
 
 export function registerSocketListeners() {
@@ -85,6 +92,18 @@ export function registerSocketListeners() {
         break;
       }
 
+      case SOCKET_EVENTS.OPEN_CUSTOM_QUIZ: {
+        if (game.user.isGM) return;
+        const { quizId, targetUserId, targetActorId } = payload;
+        if (!quizId) return;
+        const isTargetedUser = targetUserId && targetUserId === game.user.id;
+        const actor = targetActorId ? (game.actors.get(targetActorId) ?? null) : null;
+        const isAssignedOrOwned = isTargetedUser || (!targetUserId && actor?.isOwner);
+        if (!isAssignedOrOwned) return;
+        game.modules.get(MODULE_ID)?.api?.openCustomQuiz?.(quizId, actor, { previewMode: false });
+        break;
+      }
+
       case SOCKET_EVENTS.SYSTEM_ALERT: {
         const { targetUserIds, alert } = payload;
         if (!alert) return;
@@ -104,6 +123,12 @@ export function registerSocketListeners() {
         if (targetsAll || targetsMe) {
           SystemMessageApp.show(message);
         }
+        break;
+      }
+
+      case SOCKET_EVENTS.ADMIN_PLAYER_MESSAGE: {
+        if (!game.user.isGM || !payload.message) return;
+        SystemMessageApp.show(payload.message);
         break;
       }
 
@@ -439,6 +464,183 @@ export async function postAwakeningChatCard(actor, { className, isTroll, originT
   );
 }
 
+const MAX_HISTORY_ENTRIES = 200;
+
+function formatSentTimestamps(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  const sentAt = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const sentDateTime = `${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${sentAt}`;
+  return {
+    timestamp: date.getTime(),
+    sentAt,
+    sentDateTime
+  };
+}
+
+export function getAllMessageHistory() {
+  try {
+    const raw = game.settings?.get?.(MODULE_ID, "systemMessageHistory");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+export function isMessageVisibleToUser(msg, user = game.user) {
+  if (!msg || !user) return false;
+  if (user.isGM) return true;
+  if (msg.direction !== "player-to-gm" && !msg.isPrivate) return true;
+  if (msg.senderUserId && msg.senderUserId === user.id) return true;
+  if (Array.isArray(msg.recipientUserIds) && msg.recipientUserIds.includes(user.id)) return true;
+  return false;
+}
+
+export function getVisibleMessageHistory(user = game.user) {
+  return getAllMessageHistory()
+    .filter((msg) => isMessageVisibleToUser(msg, user))
+    .sort((a, b) => Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0));
+}
+
+async function appendMessageToHistory(entry) {
+  if (!game.user?.isGM || !entry) return;
+  try {
+    const current = getAllMessageHistory();
+    const next = [entry, ...current].slice(0, MAX_HISTORY_ENTRIES);
+    await game.settings.set(MODULE_ID, "systemMessageHistory", next);
+  } catch (err) {
+    console.warn(`${MODULE_ID} | Échec d'enregistrement dans l'historique des messages:`, err);
+  }
+}
+
+export async function deleteHistoryMessage(messageId) {
+  if (!game.user?.isGM || !messageId) return false;
+  const next = getAllMessageHistory().filter((m) => m.id !== messageId);
+  await game.settings.set(MODULE_ID, "systemMessageHistory", next);
+  return true;
+}
+
+export async function clearMessageHistory() {
+  if (!game.user?.isGM) return false;
+  await game.settings.set(MODULE_ID, "systemMessageHistory", []);
+  return true;
+}
+
+async function handleSubmittedPlayerMessage({
+  senderUserId,
+  senderActorId = null,
+  title = "",
+  body = "",
+  replyToId = null,
+  replyToTitle = ""
+} = {}) {
+  if (!game.user?.isGM) {
+    return { ok: false, error: "not-gm" };
+  }
+
+  const cleanBody = String(body ?? "").trim();
+  if (!cleanBody) {
+    return { ok: false, error: "empty" };
+  }
+
+  const senderUser = game.users.get(senderUserId);
+  if (!senderUser) {
+    return { ok: false, error: "unknown-user" };
+  }
+
+  const senderActor = (senderActorId ? game.actors.get(senderActorId) : null) ?? senderUser.character ?? null;
+  const senderName = senderActor && senderActor.name !== senderUser.name
+    ? `${senderActor.name} (${senderUser.name})`
+    : senderUser.name;
+
+  const styleInfo = getSystemMessageStyle("player");
+  const ts = formatSentTimestamps();
+  const msgEntry = {
+    id: foundry.utils.randomID(10),
+    direction: "player-to-gm",
+    style: styleInfo.id,
+    isPrivate: true,
+    senderUserId: senderUser.id,
+    senderName,
+    senderActorId: senderActor?.id ?? null,
+    recipientUserIds: [],
+    recipientLabel: "Administrateur (MJ)",
+    header: styleInfo.defaultHeader,
+    title: String(title ?? "").trim() || styleInfo.defaultTitle,
+    body: cleanBody,
+    footer: "",
+    replyToId: replyToId || null,
+    replyToTitle: String(replyToTitle ?? "").trim(),
+    timestamp: ts.timestamp,
+    sentAt: ts.sentAt,
+    sentDateTime: ts.sentDateTime,
+    playSound: true
+  };
+
+  await appendMessageToHistory(msgEntry);
+  SystemMessageApp.show(msgEntry);
+  emitToSocket(SOCKET_EVENTS.ADMIN_PLAYER_MESSAGE, { message: msgEntry });
+
+  ui.notifications?.info(
+    game.i18n.format("LUMIEL.Notifications.PlayerRequestReceived", {
+      sender: senderName
+    })
+  );
+
+  return { ok: true, message: msgEntry };
+}
+
+export async function sendPlayerMessageToAdmin({
+  title = "",
+  body = "",
+  replyToId = null,
+  replyToTitle = ""
+} = {}) {
+  const cleanBody = String(body ?? "").trim();
+  if (!cleanBody) {
+    ui.notifications?.warn(game.i18n.localize("LUMIEL.Notifications.SystemMessageEmpty"));
+    return null;
+  }
+
+  const senderActor =
+    game.user?.character ??
+    game.actors?.find((a) => a.type === "character" && a.isOwner) ??
+    null;
+
+  const activeGM = game.users?.activeGM ?? game.users?.find((u) => u.isGM && u.active);
+  if (!activeGM) {
+    ui.notifications?.warn(game.i18n.localize("LUMIEL.Notifications.NoGmOnline"));
+    return null;
+  }
+
+  const payload = {
+    senderUserId: game.user.id,
+    senderActorId: senderActor?.id ?? null,
+    title: String(title ?? "").trim(),
+    body: cleanBody,
+    replyToId: replyToId || null,
+    replyToTitle: String(replyToTitle ?? "").trim()
+  };
+
+  try {
+    const res = game.user.isGM
+      ? await handleSubmittedPlayerMessage(payload)
+      : await activeGM.query(QUERY_SUBMIT_PLAYER_MESSAGE, payload, { timeout: 15000 });
+
+    if (res?.ok) {
+      if (!game.user.isGM) {
+        ui.notifications?.info(game.i18n.localize("LUMIEL.Notifications.PlayerRequestSent"));
+      }
+      return res.message;
+    }
+    ui.notifications?.warn(game.i18n.localize("LUMIEL.Notifications.NoGmOnline"));
+    return null;
+  } catch (err) {
+    console.error(`${MODULE_ID} | Erreur lors de l'envoi de la demande à l'Admin:`, err);
+    ui.notifications?.error(game.i18n.localize("LUMIEL.Notifications.NoGmOnline"));
+    return null;
+  }
+}
+
 async function postSystemMessageChatCard(message, { isPrivate = false, recipientUserIds = [] } = {}) {
   const styleInfo = getSystemMessageStyle(message.style);
   const esc = foundry.utils.escapeHTML;
@@ -481,6 +683,8 @@ export async function sendSystemMessage({
   title = "",
   body = "",
   footer = "",
+  replyToId = null,
+  replyToTitle = "",
   playSound = true,
   showSelfPreview = true,
   postToChat = false
@@ -557,20 +761,29 @@ export async function sendSystemMessage({
   }
 
   const styleInfo = getSystemMessageStyle(style);
-  const now = new Date();
-  const sentAt = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const ts = formatSentTimestamps();
   const messagePayload = {
     id: foundry.utils.randomID(10),
+    direction: "gm-to-player",
     style: styleInfo.id,
+    senderUserId: game.user.id,
+    senderName: "SYSTÈME",
     header: String(header ?? "").trim() || styleInfo.defaultHeader,
     title: String(title ?? "").trim() || styleInfo.defaultTitle,
     body: cleanBody,
     footer: String(footer ?? "").trim(),
+    recipientUserIds: isPrivate ? recipientUserIds : [],
     recipientLabel,
     isPrivate,
-    sentAt,
+    replyToId: replyToId || null,
+    replyToTitle: String(replyToTitle ?? "").trim(),
+    timestamp: ts.timestamp,
+    sentAt: ts.sentAt,
+    sentDateTime: ts.sentDateTime,
     playSound: Boolean(playSound)
   };
+
+  await appendMessageToHistory(messagePayload);
 
   if (targetUserIds === "all" || (Array.isArray(targetUserIds) && targetUserIds.length > 0)) {
     emitToSocket(SOCKET_EVENTS.SYSTEM_MESSAGE, {

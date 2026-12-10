@@ -36,8 +36,17 @@ import {
   pushQuizToActor,
   pushQuizToAllPlayers
 } from "../socket.mjs";
+import {
+  getCustomQuizzes,
+  deleteCustomQuiz,
+  resetCustomQuizClaims,
+  pushCustomQuizToActor,
+  pushCustomQuizToAllPlayers
+} from "../custom-quizzes.mjs";
 import { StatusWindowApp } from "./status-window.mjs";
 import { SystemMessageComposerApp } from "./system-message-composer.mjs";
+import { MessageHistoryApp } from "./message-history.mjs";
+import { CustomQuizEditorApp } from "./custom-quiz-editor.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
@@ -71,6 +80,7 @@ export class GmDashboardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       toggleAssignedFilter: GmDashboardApp.#onToggleAssignedFilter,
       sendAllQuiz: GmDashboardApp.#onSendAllQuiz,
       openBroadcastMessage: GmDashboardApp.#onOpenBroadcastMessage,
+      openMessageHistory: GmDashboardApp.#onOpenMessageHistory,
       applyPlayerRank: GmDashboardApp.#onApplyPlayerRank,
       pushActorQuiz: GmDashboardApp.#onPushActorQuiz,
       openActorMessage: GmDashboardApp.#onOpenActorMessage,
@@ -85,7 +95,14 @@ export class GmDashboardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       resetIntro: GmDashboardApp.#onResetIntro,
       previewQuiz: GmDashboardApp.#onPreviewQuiz,
       syncTrollCompendium: GmDashboardApp.#onSyncTrollCompendium,
-      openTrollCompendium: GmDashboardApp.#onOpenTrollCompendium
+      openTrollCompendium: GmDashboardApp.#onOpenTrollCompendium,
+      createCustomQuiz: GmDashboardApp.#onCreateCustomQuiz,
+      editCustomQuiz: GmDashboardApp.#onEditCustomQuiz,
+      sendCustomQuizAll: GmDashboardApp.#onSendCustomQuizAll,
+      sendCustomQuizOne: GmDashboardApp.#onSendCustomQuizOne,
+      previewCustomQuiz: GmDashboardApp.#onPreviewCustomQuiz,
+      resetCustomQuiz: GmDashboardApp.#onResetCustomQuiz,
+      deleteCustomQuiz: GmDashboardApp.#onDeleteCustomQuiz
     }
   };
 
@@ -216,16 +233,41 @@ export class GmDashboardApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const introText = game.settings.get(MODULE_ID, "introNarrative") || DEFAULT_INTRO_NARRATIVE;
 
+    const customQuizzes = getCustomQuizzes().map((q) => {
+      const outcomes = (q.outcomes ?? []).map((o) => ({
+        id: o.id,
+        name: o.name,
+        color: o.color || "#00e5ff",
+        docsCount: o.linkedDocs?.length ?? 0,
+        isClaimed: Boolean(o.claimedBy),
+        claimerLabel: o.claimedBy ? `${o.claimedBy.actorName || o.claimedBy.userName || "Joueur"}` : ""
+      }));
+      const claimedCount = outcomes.filter((o) => o.isClaimed).length;
+      return {
+        id: q.id,
+        title: q.title,
+        uniqueResults: Boolean(q.uniqueResults),
+        questionsCount: q.questions?.length ?? 0,
+        outcomesCount: outcomes.length,
+        claimedCount,
+        outcomes
+      };
+    });
+
     return {
       activeTab: this.activeTab,
       isPlayersTab: this.activeTab === "players",
       isClassesTab: this.activeTab === "classes",
       isConfigTab: this.activeTab === "config",
+      isQuizzesTab: this.activeTab === "quizzes",
       onlyAssignedCharacters: this.onlyAssignedCharacters,
       actorRows,
       allCharacters: characters.map((a) => ({ id: a.id, name: a.name })),
       tabClassesLabel: game.i18n.format("LUMIEL.GmDashboard.TabClasses", {
         count: activeCount
+      }),
+      tabQuizzesLabel: game.i18n.format("LUMIEL.GmDashboard.TabQuizzes", {
+        count: customQuizzes.length
       }),
       classCatalogHeading: game.i18n.format("LUMIEL.GmDashboard.ClassCatalogHeading", {
         activeCount,
@@ -240,7 +282,8 @@ export class GmDashboardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       })),
       trollCatalogHeading: game.i18n.format("LUMIEL.GmDashboard.TrollCatalogHeading", {
         count: TROLL_CLASSES.length
-      })
+      }),
+      customQuizzes
     };
   }
 
@@ -251,6 +294,12 @@ export class GmDashboardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const id = Hooks.on(hookName, refresh);
       this.#hookEntries.push({ hookName, id });
     }
+    const settingId = Hooks.on("updateSetting", (setting) => {
+      if (setting?.key === `${MODULE_ID}.customQuizzes`) {
+        this.#debouncedRender?.();
+      }
+    });
+    this.#hookEntries.push({ hookName: "updateSetting", id: settingId });
   }
 
   async _onClose(options) {
@@ -279,6 +328,10 @@ export class GmDashboardApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onOpenBroadcastMessage() {
     SystemMessageComposerApp.open({ target: "all" });
+  }
+
+  static async #onOpenMessageHistory() {
+    MessageHistoryApp.open();
   }
 
   static async #onApplyPlayerRank(event, target) {
@@ -647,5 +700,131 @@ export class GmDashboardApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onOpenTrollCompendium() {
     await openTrollCompendium();
+  }
+
+  static async #onCreateCustomQuiz() {
+    CustomQuizEditorApp.open(null);
+  }
+
+  static async #onEditCustomQuiz(event, target) {
+    const quizId = target.dataset.quizId;
+    if (!quizId) return;
+    CustomQuizEditorApp.open(quizId);
+  }
+
+  static async #onSendCustomQuizAll(event, target) {
+    const quizId = target.dataset.quizId;
+    if (!quizId) return;
+    pushCustomQuizToAllPlayers(quizId);
+  }
+
+  static async #onSendCustomQuizOne(event, target) {
+    const quizId = target.dataset.quizId;
+    if (!quizId) return;
+
+    const characters = game.actors
+      .filter((a) => a.type === "character")
+      .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+
+    if (characters.length === 0) {
+      ui.notifications?.warn(game.i18n.localize("LUMIEL.Notifications.NoActorSelected"));
+      return;
+    }
+
+    const esc = foundry.utils.escapeHTML;
+    const optionsHtml = characters
+      .map((a) => {
+        const owner = game.users.find(
+          (u) => !u.isGM && (u.character?.id === a.id || a.testUserPermission(u, "OWNER"))
+        );
+        const tag = owner ? `${owner.name}${owner.active ? " — EN LIGNE" : " — hors ligne"}` : "aucun joueur";
+        return `<option value="${esc(a.id)}">${esc(a.name)} (${esc(tag)})</option>`;
+      })
+      .join("");
+
+    const pickedActorId = await DialogV2.wait({
+      window: { title: game.i18n.localize("LUMIEL.GmDashboard.SendQuizOneTitle") },
+      position: { width: 420 },
+      content: `
+        <div class="lumiel-dialog-box">
+          <p>${esc(game.i18n.localize("LUMIEL.GmDashboard.SendQuizOnePrompt"))}</p>
+          <select name="targetActorId">${optionsHtml}</select>
+        </div>
+      `,
+      buttons: [
+        {
+          action: "send",
+          label: "Envoyer",
+          icon: "fa-solid fa-paper-plane",
+          default: true,
+          callback: (ev, btn) => btn.form.elements.targetActorId.value
+        },
+        {
+          action: "cancel",
+          label: "Annuler",
+          callback: () => null
+        }
+      ],
+      close: () => null
+    });
+
+    if (!pickedActorId) return;
+    const actor = game.actors.get(pickedActorId);
+    if (actor) {
+      pushCustomQuizToActor(quizId, actor, { forcePreview: false });
+    }
+  }
+
+  static async #onPreviewCustomQuiz(event, target) {
+    const quizId = target.dataset.quizId;
+    if (!quizId) return;
+    const previewActor =
+      canvas?.tokens?.controlled?.[0]?.actor ??
+      game.actors?.find((a) => a.type === "character") ??
+      null;
+    game.modules.get(MODULE_ID)?.api?.openCustomQuiz?.(quizId, previewActor, {
+      previewMode: true
+    });
+  }
+
+  static async #onResetCustomQuiz(event, target) {
+    const quizId = target.dataset.quizId;
+    const quiz = getCustomQuizzes().find((q) => q.id === quizId);
+    if (!quiz) return;
+
+    const confirmed = await DialogV2.confirm({
+      window: { title: game.i18n.localize("LUMIEL.GmDashboard.ConfirmResetQuizTitle") },
+      content: game.i18n.format("LUMIEL.GmDashboard.ConfirmResetQuizBody", {
+        quiz: foundry.utils.escapeHTML(quiz.title)
+      }),
+      yes: { label: "Réinitialiser", icon: "fa-solid fa-rotate-left", callback: () => true },
+      no: { label: "Annuler", callback: () => false }
+    });
+    if (!confirmed) return;
+
+    await resetCustomQuizClaims(quizId);
+    ui.notifications?.info(
+      game.i18n.format("LUMIEL.Notifications.CustomQuizReset", { quiz: quiz.title })
+    );
+    this.render({ force: false });
+  }
+
+  static async #onDeleteCustomQuiz(event, target) {
+    const quizId = target.dataset.quizId;
+    const quiz = getCustomQuizzes().find((q) => q.id === quizId);
+    if (!quiz) return;
+
+    const confirmed = await DialogV2.confirm({
+      window: { title: game.i18n.localize("LUMIEL.GmDashboard.ConfirmDeleteQuizTitle") },
+      content: game.i18n.format("LUMIEL.GmDashboard.ConfirmDeleteQuizBody", {
+        quiz: foundry.utils.escapeHTML(quiz.title)
+      }),
+      yes: { label: "Supprimer", icon: "fa-solid fa-trash", callback: () => true },
+      no: { label: "Annuler", callback: () => false }
+    });
+    if (!confirmed) return;
+
+    await deleteCustomQuiz(quizId);
+    this.render({ force: false });
   }
 }

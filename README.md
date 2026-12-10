@@ -18,10 +18,11 @@ Module Foundry VTT (v14+ / `dnd5e` 6.x) conçu pour une campagne **Isekai dans u
    - **Rangs Isekai** (`???`, `F`, `E`, `D`, `C`, `B`, `A`, `S`, `SS`, `SSS`), **Titres débloquables** avec raretés, et **Note du Système** gérés par le MJ.
    - **Alertes holographiques animées + sons synthétiques** directement sur l'écran du joueur quand le MJ modifie son Rang ou lui attribue un Titre.
 
-3. **Console Administrateur MJ & Messages Système** :
+3. **Console Administrateur MJ, Messagerie Bidirectionnelle & QCM Perso (Skill Trees)** :
    - Suivi en temps réel de l'avancement des joueurs dans le QCM.
-   - Envoi du QCM en un clic à un joueur précis ou à tous les joueurs connectés.
-   - **Messages du Système holographiques** : projection directe d'une fenêtre style « Fenêtre de Statut » chez un joueur précis ou tous les joueurs connectés (5 ambiances : Système, Quête, Récompense, Alerte, Anomalie) depuis la barre de scène, la Console MJ, la Fenêtre de Statut ou les fiches PJ.
+   - Envoi du QCM d'éveil en un clic à un joueur précis ou à tous les joueurs connectés.
+   - **Messages du Système holographiques & Historique** : projection directe d'une fenêtre style « Fenêtre de Statut » chez un joueur précis ou tous les joueurs connectés (5 ambiances : Système, Quête, Récompense, Alerte, Anomalie), **historique persistant**, **réponses directes** et **demandes privées Joueur → Administrateur**.
+   - **QCM Personnalisés (Skill Trees TheRipper93)** : créateur visuel avec glisser-déposer de Journaux *Skill Tree*, attribution automatique des droits **Propriétaire (`OWNER`)** au joueur gagnant et **exclusivité atomique** (un Arbre déjà obtenu par un joueur devient indisponible pour les autres).
    - Gestion des Rangs, des Titres (catalogue + création à la volée), des sources/compendiums de classes inclus/exclus, du message d'accueil du Système, de la synchronisation du Compendium des Classes Débiles et d'un mode **Aperçu MJ**.
 
 ---
@@ -49,6 +50,7 @@ Module Foundry VTT (v14+ / `dnd5e` 6.x) conçu pour une campagne **Isekai dans u
 
 - **Boutons barre de scène (contrôles Token à gauche)** :
   - <i class="fa-solid fa-microchip"></i> **Fenêtre de Statut Isekai** (ou raccourci clavier `Shift + K`)
+  - <i class="fa-solid fa-inbox"></i> **Transmissions Système / Contacter l'Admin** (ou raccourci `Shift + M`)
   - <i class="fa-solid fa-sliders"></i> **Console Système Lumiel (MJ)** (ou raccourci `Ctrl + Shift + L`)
   - <i class="fa-solid fa-tower-broadcast"></i> **Envoyer un Message Système (MJ)** (ou raccourci `Ctrl + Shift + M`)
 - **En-tête des fiches de personnage** (menu `⋯`) : accès direct à la **Fenêtre de Statut**, au **QCM d'Éveil (MJ)** et au **Message Système (MJ)**.

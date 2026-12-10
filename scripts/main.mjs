@@ -32,13 +32,23 @@ import {
   pushQuizToActor,
   pushQuizToAllPlayers,
   resetActorAwakening,
-  sendSystemMessage
+  sendSystemMessage,
+  sendPlayerMessageToAdmin
 } from "./socket.mjs";
+import {
+  registerCustomQuizQueries,
+  getCustomQuizzes,
+  pushCustomQuizToActor,
+  pushCustomQuizToAllPlayers
+} from "./custom-quizzes.mjs";
 import { StatusWindowApp } from "./apps/status-window.mjs";
 import { ClassQuizApp } from "./apps/class-quiz.mjs";
 import { GmDashboardApp } from "./apps/gm-dashboard.mjs";
 import { SystemMessageApp } from "./apps/system-message.mjs";
 import { SystemMessageComposerApp } from "./apps/system-message-composer.mjs";
+import { MessageHistoryApp } from "./apps/message-history.mjs";
+import { CustomQuizApp } from "./apps/custom-quiz.mjs";
+import { CustomQuizEditorApp } from "./apps/custom-quiz-editor.mjs";
 
 function resolveTargetActor(explicitActor = null) {
   if (explicitActor) return explicitActor;
@@ -115,6 +125,20 @@ Hooks.once("init", () => {
     default: []
   });
 
+  game.settings.register(MODULE_ID, "systemMessageHistory", {
+    scope: "world",
+    config: false,
+    type: Array,
+    default: []
+  });
+
+  game.settings.register(MODULE_ID, "customQuizzes", {
+    scope: "world",
+    config: false,
+    type: Array,
+    default: []
+  });
+
   game.settings.register(MODULE_ID, "discoveredClassesCache", {
     scope: "world",
     config: false,
@@ -139,6 +163,7 @@ Hooks.once("init", () => {
   });
 
   registerQueries();
+  registerCustomQuizQueries();
 });
 
 Hooks.once("setup", () => {
@@ -172,6 +197,15 @@ Hooks.once("setup", () => {
     }
   });
 
+  game.keybindings.register(MODULE_ID, "openMessageHistory", {
+    name: "LUMIEL.Keybindings.OpenMessageHistory.Name",
+    hint: "LUMIEL.Keybindings.OpenMessageHistory.Hint",
+    editable: [{ key: "KeyM", modifiers: ["Shift"] }],
+    onDown: () => {
+      MessageHistoryApp.open();
+    }
+  });
+
   const mod = game.modules.get(MODULE_ID);
   if (mod) {
     mod.api = {
@@ -183,8 +217,15 @@ Hooks.once("setup", () => {
       },
       openGmDashboard: () => GmDashboardApp.open(),
       openSystemMessageComposer: (target) => SystemMessageComposerApp.open(target),
+      openMessageHistory: (options = {}) => MessageHistoryApp.open(options),
       sendSystemMessage,
+      sendPlayerMessageToAdmin,
       showSystemMessage: (payload) => SystemMessageApp.show(payload),
+      openCustomQuizEditor: (quizId = null) => CustomQuizEditorApp.open(quizId),
+      openCustomQuiz: (quizId, actor = null, options = {}) => CustomQuizApp.open(quizId, actor, options),
+      pushCustomQuizToActor,
+      pushCustomQuizToAllPlayers,
+      getCustomQuizzes,
       pushQuizToActor: (actor, options = {}) => pushQuizToActor(resolveTargetActor(actor), options),
       pushQuizToAllPlayers,
       setRank: (actor, rank, options) => setActorRank(resolveTargetActor(actor), rank, options),
@@ -296,12 +337,23 @@ Hooks.on("getSceneControlButtons", (controls) => {
     }
   };
 
+  tokenControls.tools["lumiel-inbox"] = {
+    name: "lumiel-inbox",
+    title: "LUMIEL.Controls.SceneInbox",
+    icon: "fa-solid fa-inbox",
+    order: 91,
+    button: true,
+    onChange: () => {
+      MessageHistoryApp.open();
+    }
+  };
+
   if (game.user.isGM) {
     tokenControls.tools["lumiel-gm"] = {
       name: "lumiel-gm",
       title: "LUMIEL.Controls.SceneGm",
       icon: "fa-solid fa-sliders",
-      order: 91,
+      order: 92,
       button: true,
       onChange: () => {
         GmDashboardApp.open();
@@ -312,7 +364,7 @@ Hooks.on("getSceneControlButtons", (controls) => {
       name: "lumiel-message",
       title: "LUMIEL.Controls.SceneMessage",
       icon: "fa-solid fa-tower-broadcast",
-      order: 92,
+      order: 93,
       button: true,
       onChange: () => {
         SystemMessageComposerApp.open({ target: "all" });

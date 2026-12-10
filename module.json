@@ -1,8 +1,8 @@
 {
   "id": "module-lumiel",
   "title": "Module Lumiel — Système Isekai & Éveil de Classe",
-  "description": "Système holographique Isekai pour D&D 5e (2024/5.5) sur Foundry v14 : QCM d'éveil de classe dans l'Entrepôt avec détection dynamique de toutes les classes installées, duel binaire avec de vraies classes débiles jouables, et fenêtre de Statut & Rangs (F à SSS) gérée par le MJ.",
-  "version": "1.0.0",
+  "description": "Système holographique Isekai pour D&D 5e (2024/5.5) sur Foundry v14 : QCM d'éveil de classe dans l'Entrepôt avec détection dynamique de toutes les classes installées, duel binaire avec de vraies classes débiles jouables, fenêtre de Statut & Rangs (F à SSS), messagerie bidirectionnelle avec historique et créateur de QCM personnalisés pour Skill Trees exclusifs.",
+  "version": "1.1.0",
   "type": "module",
   "compatibility": {
     "minimum": "14",

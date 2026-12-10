@@ -1,0 +1,158 @@
+<div class="lumiel-hud-shell lumiel-quiz-shell">
+  <div class="lumiel-scanlines" aria-hidden="true"></div>
+
+  {{#if previewMode}}
+    <div class="lumiel-preview-banner">
+      <span><i class="fa-solid fa-eye"></i> {{localize "LUMIEL.Quiz.PreviewBanner"}}</span>
+      <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="switchToRealMode">
+        <i class="fa-solid fa-bolt"></i> {{localize "LUMIEL.Quiz.SwitchToRealButton"}}
+      </button>
+    </div>
+  {{/if}}
+
+  <header class="lumiel-quiz-header">
+    <div class="lumiel-sys-strip">
+      <span class="lumiel-sys-tag"><i class="fa-solid fa-diagram-project"></i> {{quizTitle}}</span>
+      <span class="lumiel-sys-subject">{{actorName}}</span>
+    </div>
+  </header>
+
+  {{!-- INTRO --}}
+  {{#if isIntro}}
+    <section class="lumiel-panel lumiel-intro-panel">
+      <div class="lumiel-hologram-emblem" aria-hidden="true">
+        <i class="fa-solid fa-diagram-project"></i>
+      </div>
+      <div class="lumiel-narrative-box">
+        {{#each introParagraphs as |para|}}
+          <p>{{para}}</p>
+        {{/each}}
+      </div>
+      <div class="lumiel-center-actions">
+        <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-lg" data-action="startQuiz">
+          <i class="fa-solid fa-power-off"></i> {{localize "LUMIEL.CustomQuiz.StartButton"}}
+        </button>
+      </div>
+    </section>
+  {{/if}}
+
+  {{!-- QUESTIONS --}}
+  {{#if isQuestions}}
+    <section class="lumiel-panel">
+      {{#if lastQuip}}
+        <div class="lumiel-quip-banner">
+          <span class="lumiel-quip-kicker"><i class="fa-solid fa-comment-dots"></i> {{localize "LUMIEL.Quiz.SystemCommentLabel"}} :</span>
+          <span>« {{lastQuip}} »</span>
+        </div>
+      {{/if}}
+
+      <div class="lumiel-question-progress">
+        <span>{{questionCounterText}}</span>
+        <span>{{questionProgressPercent}}%</span>
+      </div>
+      <div class="lumiel-progress-track is-quiz">
+        <div class="lumiel-progress-fill" style="width: {{questionProgressPercent}}%;"></div>
+      </div>
+
+      <p class="lumiel-prompt-text">{{currentQuestion.prompt}}</p>
+
+      <div class="lumiel-options-list">
+        {{#each currentQuestion.options as |opt|}}
+          <button type="button"
+                  class="lumiel-option-btn"
+                  data-action="answerQuestion"
+                  data-option-id="{{opt.id}}"
+                  {{#if ../isSubmitting}}disabled{{/if}}>
+            <span class="lumiel-option-bullet"><i class="fa-solid fa-chevron-right"></i></span>
+            <span class="lumiel-option-text">{{opt.text}}</span>
+          </button>
+        {{/each}}
+      </div>
+
+      {{#if canGoBack}}
+        <div class="lumiel-quiz-nav">
+          <button type="button" class="lumiel-btn" data-action="previousStep" {{#if isSubmitting}}disabled{{/if}}>
+            <i class="fa-solid fa-arrow-left"></i> {{localize "LUMIEL.Quiz.BackButton"}}
+          </button>
+        </div>
+      {{/if}}
+    </section>
+  {{/if}}
+
+  {{!-- RÉSULTAT / SKILL TREE DÉBLOQUÉ --}}
+  {{#if isComplete}}
+    <section class="lumiel-panel lumiel-complete-panel lumiel-custom-complete" style="--lumiel-outcome-color: {{outcomeColor}};">
+      <div class="lumiel-complete-emblem" style="color: {{outcomeColor}};">
+        <i class="fa-solid fa-sparkles"></i>
+      </div>
+      <div class="lumiel-sys-tag" style="color: {{outcomeColor}};">
+        {{#if alreadyCompleted}}
+          {{localize "LUMIEL.CustomQuiz.AlreadyUnlockedTag"}}
+        {{else}}
+          {{localize "LUMIEL.CustomQuiz.UnlockedTag"}}
+        {{/if}}
+      </div>
+      <h2 class="lumiel-complete-title">{{outcome.name}}</h2>
+      {{#if outcome.tagline}}
+        <p class="lumiel-custom-tagline">« {{outcome.tagline}} »</p>
+      {{/if}}
+      {{#if outcome.description}}
+        <p class="lumiel-prompt-text">{{outcome.description}}</p>
+      {{/if}}
+      {{#if outcome.grantTitle}}
+        <div class="lumiel-complete-summary">
+          <div><strong>{{localize "LUMIEL.Quiz.AssociatedTitleLabel"}} :</strong> « {{outcome.grantTitle}} »</div>
+        </div>
+      {{/if}}
+
+      {{#if grantedDocs.length}}
+        <div class="lumiel-granted-docs-box">
+          <h4><i class="fa-solid fa-diagram-project"></i> {{localize "LUMIEL.CustomQuiz.GrantedDocsHeading"}}</h4>
+          <div class="lumiel-granted-docs-list">
+            {{#each grantedDocs as |doc|}}
+              <div class="lumiel-granted-doc-row">
+                <img src="{{doc.img}}" alt="" />
+                <span>{{doc.name}}</span>
+                {{#unless doc.missing}}
+                  <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="openLinkedDoc" data-doc-uuid="{{doc.uuid}}">
+                    <i class="fa-solid fa-up-right-from-square"></i> {{localize "LUMIEL.CustomQuiz.OpenDocButton"}}
+                  </button>
+                {{/unless}}
+              </div>
+            {{/each}}
+          </div>
+          {{#if hasSkillTreeDoc}}
+            <p class="lumiel-muted"><i class="fa-solid fa-circle-info"></i> {{localize "LUMIEL.CustomQuiz.SkillTreeHint"}}</p>
+          {{/if}}
+        </div>
+      {{/if}}
+
+      <div class="lumiel-center-actions">
+        {{#if hasActor}}
+          <button type="button" class="lumiel-btn lumiel-btn-primary" data-action="openSheet">
+            <i class="fa-solid fa-scroll"></i> {{localize "LUMIEL.StatusWindow.OpenSheetButton"}}
+          </button>
+        {{/if}}
+        <button type="button" class="lumiel-btn" data-action="closeQuiz">
+          {{localize "LUMIEL.Quiz.CloseButton"}}
+        </button>
+      </div>
+    </section>
+  {{/if}}
+
+  {{!-- TOUS LES ARBRES DÉJÀ ATTRIBUÉS --}}
+  {{#if isExhausted}}
+    <section class="lumiel-panel lumiel-complete-panel">
+      <div class="lumiel-complete-emblem" style="color: var(--lumiel-warn);">
+        <i class="fa-solid fa-lock"></i>
+      </div>
+      <h2 class="lumiel-complete-title">{{localize "LUMIEL.CustomQuiz.ExhaustedHeading"}}</h2>
+      <p class="lumiel-prompt-text">{{localize "LUMIEL.CustomQuiz.ExhaustedBody"}}</p>
+      <div class="lumiel-center-actions">
+        <button type="button" class="lumiel-btn" data-action="closeQuiz">
+          {{localize "LUMIEL.Quiz.CloseButton"}}
+        </button>
+      </div>
+    </section>
+  {{/if}}
+</div>

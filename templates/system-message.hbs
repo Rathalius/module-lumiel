@@ -5,8 +5,10 @@
     <span class="lumiel-sys-tag"><i class="fa-solid fa-satellite-dish"></i> {{localize "LUMIEL.SystemMessage.TransmissionTag"}}</span>
     <span class="lumiel-sysmsg-meta">
       <span class="lumiel-sysmsg-badge {{#if isPrivate}}is-private{{else}}is-broadcast{{/if}}">
-        <i class="fa-solid {{#if isPrivate}}fa-user-lock{{else}}fa-users{{/if}}"></i>
-        {{#if isPrivate}}
+        <i class="fa-solid {{#if isFromPlayer}}fa-user-astronaut{{else if isPrivate}}fa-user-lock{{else}}fa-users{{/if}}"></i>
+        {{#if isFromPlayer}}
+          {{localize "LUMIEL.SystemMessage.PlayerRequestBadge"}} — {{senderName}}
+        {{else if isPrivate}}
           {{localize "LUMIEL.SystemMessage.PrivateBadge"}} — {{recipientLabel}}
         {{else}}
           {{localize "LUMIEL.SystemMessage.BroadcastBadge"}}
@@ -29,6 +31,12 @@
       </div>
     </div>
 
+    {{#if replyToTitle}}
+      <div class="lumiel-reply-context is-compact">
+        <span><i class="fa-solid fa-reply"></i> {{localize "LUMIEL.SystemMessage.ReplyingToLabel"}} « {{replyToTitle}} »</span>
+      </div>
+    {{/if}}
+
     <div class="lumiel-sysmsg-body">{{body}}</div>
 
     {{#if footer}}
@@ -37,9 +45,40 @@
         <span>{{footer}}</span>
       </div>
     {{/if}}
+
+    {{#if canReplyAsPlayer}}
+      <div class="lumiel-inline-reply" data-lumiel-inline-reply hidden>
+        <label class="lumiel-inline-reply-lbl">
+          <i class="fa-solid fa-reply"></i> {{localize "LUMIEL.SystemMessage.InlineReplyLabel"}}
+          <small class="lumiel-field-hint">{{localize "LUMIEL.SystemMessage.CtrlEnterHint"}}</small>
+        </label>
+        <textarea name="inlineReplyBody"
+                  class="lumiel-textarea"
+                  rows="3"
+                  placeholder="{{localize 'LUMIEL.SystemMessage.InlineReplyPlaceholder'}}"></textarea>
+        <div class="lumiel-inline-reply-actions">
+          <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="sendInlineReply">
+            <i class="fa-solid fa-paper-plane"></i> {{localize "LUMIEL.SystemMessage.SendInlineReplyButton"}}
+          </button>
+        </div>
+      </div>
+    {{/if}}
   </section>
 
   <footer class="lumiel-center-actions">
+    {{#if canReplyAsPlayer}}
+      <button type="button" class="lumiel-btn" data-action="toggleReply">
+        <i class="fa-solid fa-reply"></i> {{localize "LUMIEL.SystemMessage.ReplyToAdminButton"}}
+      </button>
+    {{/if}}
+    {{#if canReplyAsGM}}
+      <button type="button" class="lumiel-btn lumiel-btn-primary" data-action="replyToPlayer">
+        <i class="fa-solid fa-reply"></i> {{localize "LUMIEL.SystemMessage.ReplyToPlayerButton"}}
+      </button>
+    {{/if}}
+    <button type="button" class="lumiel-btn" data-action="openHistory">
+      <i class="fa-solid fa-inbox"></i> {{localize "LUMIEL.SystemMessage.OpenHistoryButton"}}
+    </button>
     <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-sysmsg-ack" data-action="acknowledge">
       <i class="fa-solid fa-check"></i> {{localize "LUMIEL.SystemMessage.AcknowledgeButton"}}
     </button>
