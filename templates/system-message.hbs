@@ -1,0 +1,47 @@
+<div class="lumiel-hud-shell lumiel-sysmsg-shell {{#if isGlitch}}is-glitch{{/if}}" style="--lumiel-msg-color: {{style.color}}; --lumiel-msg-glow: {{style.glow}};">
+  <div class="lumiel-scanlines" aria-hidden="true"></div>
+
+  <header class="lumiel-sys-strip">
+    <span class="lumiel-sys-tag"><i class="fa-solid fa-satellite-dish"></i> {{localize "LUMIEL.SystemMessage.TransmissionTag"}}</span>
+    <span class="lumiel-sysmsg-meta">
+      <span class="lumiel-sysmsg-badge {{#if isPrivate}}is-private{{else}}is-broadcast{{/if}}">
+        <i class="fa-solid {{#if isPrivate}}fa-user-lock{{else}}fa-users{{/if}}"></i>
+        {{#if isPrivate}}
+          {{localize "LUMIEL.SystemMessage.PrivateBadge"}} — {{recipientLabel}}
+        {{else}}
+          {{localize "LUMIEL.SystemMessage.BroadcastBadge"}}
+        {{/if}}
+      </span>
+      {{#if sentAt}}
+        <span class="lumiel-sysmsg-time">{{sentAt}}</span>
+      {{/if}}
+    </span>
+  </header>
+
+  <section class="lumiel-panel lumiel-sysmsg-panel">
+    <div class="lumiel-sysmsg-hero">
+      <div class="lumiel-sysmsg-emblem" aria-hidden="true">
+        <i class="{{style.icon}}"></i>
+      </div>
+      <div class="lumiel-sysmsg-titles">
+        <div class="lumiel-sysmsg-kicker">{{header}}</div>
+        <h2 class="lumiel-sysmsg-title">{{title}}</h2>
+      </div>
+    </div>
+
+    <div class="lumiel-sysmsg-body">{{body}}</div>
+
+    {{#if footer}}
+      <div class="lumiel-sysmsg-footer">
+        <i class="fa-solid fa-terminal"></i>
+        <span>{{footer}}</span>
+      </div>
+    {{/if}}
+  </section>
+
+  <footer class="lumiel-center-actions">
+    <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-sysmsg-ack" data-action="acknowledge">
+      <i class="fa-solid fa-check"></i> {{localize "LUMIEL.SystemMessage.AcknowledgeButton"}}
+    </button>
+  </footer>
+</div>

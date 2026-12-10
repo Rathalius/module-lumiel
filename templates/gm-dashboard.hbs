@@ -1,0 +1,243 @@
+<div class="lumiel-hud-shell lumiel-gm-shell">
+  <div class="lumiel-scanlines" aria-hidden="true"></div>
+
+  {{!-- Barre d'onglets --}}
+  <nav class="lumiel-tabs-bar" role="tablist">
+    <button type="button"
+            class="lumiel-tab-btn {{#if isPlayersTab}}is-active{{/if}}"
+            data-action="switchTab"
+            data-tab="players"
+            role="tab"
+            aria-selected="{{isPlayersTab}}">
+      <i class="fa-solid fa-users"></i> {{localize "LUMIEL.GmDashboard.TabPlayers"}}
+    </button>
+    <button type="button"
+            class="lumiel-tab-btn {{#if isClassesTab}}is-active{{/if}}"
+            data-action="switchTab"
+            data-tab="classes"
+            role="tab"
+            aria-selected="{{isClassesTab}}">
+      <i class="fa-solid fa-books"></i> {{tabClassesLabel}}
+    </button>
+    <button type="button"
+            class="lumiel-tab-btn {{#if isConfigTab}}is-active{{/if}}"
+            data-action="switchTab"
+            data-tab="config"
+            role="tab"
+            aria-selected="{{isConfigTab}}">
+      <i class="fa-solid fa-warehouse"></i> {{localize "LUMIEL.GmDashboard.TabConfig"}}
+    </button>
+  </nav>
+
+  {{!-- ONGLET 1 : JOUEURS, RANGS & TITRES --}}
+  {{#if isPlayersTab}}
+    <section class="lumiel-panel">
+      <div class="lumiel-gm-toolbar">
+        <label class="lumiel-checkbox-label">
+          <input type="checkbox" data-action="toggleAssignedFilter" {{#if onlyAssignedCharacters}}checked{{/if}} />
+          <span>{{localize "LUMIEL.GmDashboard.FilterAssignedOnly"}}</span>
+        </label>
+
+        <div class="lumiel-toolbar-actions">
+          <button type="button" class="lumiel-btn" data-action="manageCatalogTitles">
+            <i class="fa-solid fa-book-bookmark"></i> {{localize "LUMIEL.GmDashboard.ManageCatalogTitles"}}
+          </button>
+          <button type="button" class="lumiel-btn" data-action="openBroadcastMessage">
+            <i class="fa-solid fa-tower-broadcast"></i> {{localize "LUMIEL.GmDashboard.SendAllMessage"}}
+          </button>
+          <button type="button" class="lumiel-btn lumiel-btn-primary" data-action="sendAllQuiz">
+            <i class="fa-solid fa-paper-plane"></i> {{localize "LUMIEL.GmDashboard.SendAllQuiz"}}
+          </button>
+        </div>
+      </div>
+
+      <div class="lumiel-gm-players-list">
+        {{#each actorRows as |row|}}
+          <article class="lumiel-gm-player-card">
+            <div class="lumiel-gm-player-top">
+              <img src="{{row.img}}" alt="{{row.name}}" class="lumiel-gm-avatar" />
+              <div class="lumiel-gm-player-id">
+                <div class="lumiel-gm-name-row">
+                  <strong>{{row.name}}</strong>
+                  <span class="lumiel-online-pill {{#if row.isOnline}}is-online{{/if}}">
+                    {{row.playerName}}
+                  </span>
+                </div>
+                <div class="lumiel-gm-meta-row">
+                  <span><i class="fa-solid fa-shield-halved"></i> {{row.classLabel}}</span>
+                  <span>•</span>
+                  <span class="lumiel-quiz-status {{row.quizStatusClass}}">{{row.quizStatusText}}</span>
+                </div>
+                <div class="lumiel-gm-title-line">
+                  <i class="fa-solid fa-award"></i>
+                  {{#if row.activeTitleName}}
+                    « {{row.activeTitleName}} » ({{row.titleCount}})
+                  {{else}}
+                    Aucun titre actif ({{row.titleCount}})
+                  {{/if}}
+                </div>
+              </div>
+
+              <div class="lumiel-gm-rank-box" style="--lumiel-rank-color: {{row.rankInfo.color}};">
+                <span class="lbl">RANG</span>
+                <span class="glyph">{{row.rankInfo.label}}</span>
+              </div>
+            </div>
+
+            <div class="lumiel-gm-player-controls">
+              <div class="lumiel-gm-rank-editor">
+                <select data-rank-select="{{row.id}}" class="lumiel-select" aria-label="Rang pour {{row.name}}">
+                  {{#each row.rankChoices as |rk|}}
+                    <option value="{{rk.id}}" {{#if rk.selected}}selected{{/if}}>Rang {{rk.label}} — {{rk.subtitle}}</option>
+                  {{/each}}
+                </select>
+                <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="applyPlayerRank" data-actor-id="{{row.id}}">
+                  <i class="fa-solid fa-bolt"></i> {{localize "LUMIEL.GmDashboard.ApplyRank"}}
+                </button>
+              </div>
+
+              <div class="lumiel-gm-quick-btns">
+                <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="pushActorQuiz" data-actor-id="{{row.id}}">
+                  <i class="fa-solid fa-clipboard-question"></i> {{localize "LUMIEL.GmDashboard.ActionQuiz"}}
+                </button>
+                <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="openActorMessage" data-actor-id="{{row.id}}">
+                  <i class="fa-solid fa-comment-dots"></i> {{localize "LUMIEL.GmDashboard.ActionMessage"}}
+                </button>
+                <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="openActorStatus" data-actor-id="{{row.id}}">
+                  <i class="fa-solid fa-microchip"></i> {{localize "LUMIEL.GmDashboard.ActionStatus"}}
+                </button>
+                <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="manageActorTitles" data-actor-id="{{row.id}}">
+                  <i class="fa-solid fa-award"></i> {{localize "LUMIEL.GmDashboard.ActionTitles"}}
+                </button>
+                <button type="button" class="lumiel-btn lumiel-btn-sm lumiel-btn-danger" data-action="resetActorAwakening" data-actor-id="{{row.id}}">
+                  <i class="fa-solid fa-rotate-left"></i> {{localize "LUMIEL.GmDashboard.ActionReset"}}
+                </button>
+              </div>
+            </div>
+          </article>
+        {{else}}
+          <p class="lumiel-muted">Aucun personnage-joueur trouvé dans le monde.</p>
+        {{/each}}
+      </div>
+    </section>
+  {{/if}}
+
+  {{!-- ONGLET 2 : CLASSES DÉTECTÉES & COMPENDIUMS --}}
+  {{#if isClassesTab}}
+    <section class="lumiel-panel">
+      <div class="lumiel-gm-toolbar">
+        <h3 class="lumiel-section-title"><i class="fa-solid fa-box-archive"></i> {{localize "LUMIEL.GmDashboard.ClassSourcesHeading"}}</h3>
+        <button type="button" class="lumiel-btn lumiel-btn-primary" data-action="rescanClasses">
+          <i class="fa-solid fa-rotate"></i> {{localize "LUMIEL.GmDashboard.RescanClasses"}}
+        </button>
+      </div>
+
+      <div class="lumiel-packs-grid">
+        {{#each packsSummary as |pack|}}
+          <label class="lumiel-pack-chip {{#if pack.included}}is-included{{/if}}">
+            <input type="checkbox" data-action="togglePackExclusion" data-pack-id="{{pack.packId}}" {{#if pack.included}}checked{{/if}} />
+            <span class="pack-name">{{pack.label}}</span>
+            <span class="pack-count">{{pack.count}}</span>
+          </label>
+        {{/each}}
+      </div>
+
+      <h3 class="lumiel-section-title"><i class="fa-solid fa-list-check"></i> {{classCatalogHeading}}</h3>
+      <div class="lumiel-table-scroll">
+        <table class="lumiel-table">
+          <thead>
+            <tr>
+              <th>{{localize "LUMIEL.GmDashboard.ColInclude"}}</th>
+              <th>{{localize "LUMIEL.GmDashboard.ColClass"}}</th>
+              <th>{{localize "LUMIEL.GmDashboard.ColSource"}}</th>
+              <th>{{localize "LUMIEL.GmDashboard.ColHitDie"}}</th>
+              <th>{{localize "LUMIEL.GmDashboard.ColMagic"}}</th>
+              <th>{{localize "LUMIEL.GmDashboard.ColArchetype"}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each allClasses as |cls|}}
+              <tr class="{{#unless cls.included}}is-excluded{{/unless}}">
+                <td>
+                  <input type="checkbox"
+                         data-action="toggleClassExclusion"
+                         data-class-uuid="{{cls.uuid}}"
+                         {{#if cls.included}}checked{{/if}}
+                         {{#if cls.packExcluded}}disabled{{/if}} />
+                </td>
+                <td>
+                  <div class="lumiel-table-class">
+                    <img src="{{cls.img}}" alt="" />
+                    <span>{{cls.name}}</span>
+                  </div>
+                </td>
+                <td>{{cls.sourceLabel}}</td>
+                <td>{{cls.hd}}</td>
+                <td>{{cls.spellcasting}}</td>
+                <td>{{cls.archetypeLabel}}</td>
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {{/if}}
+
+  {{!-- ONGLET 3 : ENTREPÔT & APERÇU --}}
+  {{#if isConfigTab}}
+    <section class="lumiel-panel">
+      <h3 class="lumiel-section-title"><i class="fa-solid fa-warehouse"></i> {{localize "LUMIEL.GmDashboard.IntroHeading"}}</h3>
+      <p class="lumiel-muted">{{localize "LUMIEL.GmDashboard.IntroHint"}}</p>
+      <textarea name="introNarrative" class="lumiel-textarea" rows="7">{{introText}}</textarea>
+      <div class="lumiel-toolbar-actions">
+        <button type="button" class="lumiel-btn lumiel-btn-primary" data-action="saveIntro">
+          <i class="fa-solid fa-floppy-disk"></i> {{localize "LUMIEL.GmDashboard.SaveIntro"}}
+        </button>
+        <button type="button" class="lumiel-btn" data-action="resetIntro">
+          <i class="fa-solid fa-rotate-left"></i> {{localize "LUMIEL.GmDashboard.ResetIntro"}}
+        </button>
+      </div>
+    </section>
+
+    <section class="lumiel-panel">
+      <h3 class="lumiel-section-title"><i class="fa-solid fa-eye"></i> {{localize "LUMIEL.GmDashboard.PreviewHeading"}}</h3>
+      <div class="lumiel-preview-row">
+        <select name="previewActorId" class="lumiel-select">
+          {{#each allCharacters as |ch|}}
+            <option value="{{ch.id}}">{{ch.name}}</option>
+          {{/each}}
+        </select>
+        <button type="button" class="lumiel-btn lumiel-btn-primary" data-action="previewQuiz">
+          <i class="fa-solid fa-play"></i> {{localize "LUMIEL.GmDashboard.PreviewButton"}}
+        </button>
+      </div>
+    </section>
+
+    <section class="lumiel-panel">
+      <div class="lumiel-gm-toolbar">
+        <h3 class="lumiel-section-title"><i class="fa-solid fa-triangle-exclamation"></i> {{trollCatalogHeading}}</h3>
+        <div class="lumiel-toolbar-actions">
+          <button type="button" class="lumiel-btn lumiel-btn-primary" data-action="syncTrollCompendium">
+            <i class="fa-solid fa-rotate"></i> {{localize "LUMIEL.GmDashboard.SyncTrollPack"}}
+          </button>
+          <button type="button" class="lumiel-btn" data-action="openTrollCompendium">
+            <i class="fa-solid fa-book-atlas"></i> {{localize "LUMIEL.GmDashboard.OpenTrollPack"}}
+          </button>
+        </div>
+      </div>
+      <div class="lumiel-troll-overview">
+        {{#each trollClasses as |tr|}}
+          <div class="lumiel-troll-mini">
+            <div class="lumiel-troll-mini-head">
+              {{#if tr.img}}<img src="{{tr.img}}" alt="{{tr.name}}" class="lumiel-troll-mini-icon" />{{/if}}
+              <div>
+                <strong>{{tr.name}}</strong> ({{tr.hd}}) — Titre : <em>« {{tr.title.name}} »</em>
+              </div>
+            </div>
+            <div class="small">{{tr.bonusText}} / {{tr.malusText}}</div>
+          </div>
+        {{/each}}
+      </div>
+    </section>
+  {{/if}}
+</div>

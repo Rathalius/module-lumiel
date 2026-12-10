@@ -1,0 +1,229 @@
+<div class="lumiel-hud-shell" data-rank="{{rankInfo.id}}" style="--lumiel-rank-color: {{rankInfo.color}}; --lumiel-rank-glow: {{rankInfo.glow}};">
+  <div class="lumiel-scanlines" aria-hidden="true"></div>
+
+  {{!-- En-tête Système --}}
+  <header class="lumiel-status-header">
+    <div class="lumiel-sys-strip">
+      <span class="lumiel-sys-tag"><i class="fa-solid fa-microchip"></i> {{localize "LUMIEL.StatusWindow.SystemTag"}}</span>
+      <span class="lumiel-awakening-chip {{#if awakening.completed}}is-done{{else}}is-pending{{/if}}">
+        <i class="fa-solid {{#if awakening.completed}}fa-check-double{{else}}fa-hourglass-half{{/if}}"></i>
+        {{awakeningStatusText}}
+      </span>
+    </div>
+
+    <div class="lumiel-identity-grid">
+      <div class="lumiel-avatar-frame">
+        <img src="{{actorImg}}" alt="{{actorName}}" />
+        <div class="lumiel-level-badge">{{localize "LUMIEL.StatusWindow.LevelLabel"}} {{totalLevel}}</div>
+      </div>
+
+      <div class="lumiel-identity-meta">
+        <h2 class="lumiel-actor-name">{{actorName}}</h2>
+        <div class="lumiel-class-line {{#if isTrollClass}}is-troll{{/if}}">
+          <i class="fa-solid {{#if isTrollClass}}fa-triangle-exclamation{{else}}fa-shield-halved{{/if}}"></i>
+          <span>{{classNames}}</span>
+        </div>
+        <div class="lumiel-submeta-pills">
+          <span class="lumiel-pill"><i class="fa-solid fa-dna"></i> {{speciesName}}</span>
+          <span class="lumiel-pill"><i class="fa-solid fa-star"></i> {{localize "LUMIEL.StatusWindow.ProficiencyLabel"}} {{profFormatted}}</span>
+          <span class="lumiel-pill"><i class="fa-solid fa-clock-rotate-left"></i> {{originMemoryLabel}}</span>
+        </div>
+        <div class="lumiel-active-title-row">
+          <span class="lumiel-field-kicker">{{localize "LUMIEL.StatusWindow.ActiveTitleLabel"}} :</span>
+          {{#if activeTitle}}
+            <span class="lumiel-title-pill" style="--lumiel-rarity-color: {{activeTitle.rarityColor}};" title="{{activeTitle.description}}">
+              {{#if activeTitle.img}}<img src="{{activeTitle.img}}" alt="" class="lumiel-title-mini-icon" />{{/if}}
+              « {{activeTitle.name}} »
+              <small>[{{activeTitle.rarityLabel}}]</small>
+            </span>
+            {{#if activeTitle.bonusLabel}}
+              <span class="lumiel-title-bonus-pill" title="Effet actif sur votre fiche">{{activeTitle.bonusLabel}}</span>
+            {{/if}}
+          {{else}}
+            <span class="lumiel-muted">{{localize "LUMIEL.StatusWindow.NoTitle"}}</span>
+          {{/if}}
+        </div>
+      </div>
+
+      <div class="lumiel-rank-emblem {{rankInfo.cssClass}}" title="{{rankInfo.subtitle}}">
+        <span class="lumiel-rank-kicker">{{localize "LUMIEL.StatusWindow.RankLabel"}}</span>
+        <span class="lumiel-rank-glyph">{{rankInfo.label}}</span>
+        <span class="lumiel-rank-subtitle">{{rankInfo.subtitle}}</span>
+      </div>
+    </div>
+  </header>
+
+  {{!-- Constantes vitales & combat --}}
+  <section class="lumiel-panel">
+    <h3 class="lumiel-section-title"><i class="fa-solid fa-heart-pulse"></i> {{localize "LUMIEL.StatusWindow.VitalitySection"}}</h3>
+
+    <div class="lumiel-bars-stack">
+      <div class="lumiel-bar-row">
+        <div class="lumiel-bar-labels">
+          <span>{{localize "LUMIEL.StatusWindow.HpLabel"}}</span>
+          <span class="lumiel-bar-numbers">
+            <strong>{{hpVal}}</strong> / {{hpMax}}
+            {{#if hpTemp}}<small class="lumiel-temp-hp">(+{{hpTemp}} {{localize "LUMIEL.StatusWindow.TempHpShort"}})</small>{{/if}}
+          </span>
+        </div>
+        <div class="lumiel-progress-track is-hp">
+          <div class="lumiel-progress-fill" style="width: {{hpPercent}}%;"></div>
+        </div>
+      </div>
+
+      <div class="lumiel-bar-row">
+        <div class="lumiel-bar-labels">
+          <span>{{localize "LUMIEL.StatusWindow.XpLabel"}}</span>
+          <span class="lumiel-bar-numbers"><strong>{{xpVal}}</strong> / {{xpMax}}</span>
+        </div>
+        <div class="lumiel-progress-track is-xp">
+          <div class="lumiel-progress-fill" style="width: {{xpPercent}}%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lumiel-combat-chips">
+      <div class="lumiel-stat-chip">
+        <span class="lbl">{{localize "LUMIEL.StatusWindow.AcLabel"}}</span>
+        <span class="val">{{acVal}}</span>
+      </div>
+      <div class="lumiel-stat-chip">
+        <span class="lbl">{{localize "LUMIEL.StatusWindow.InitLabel"}}</span>
+        <span class="val">{{initFormatted}}</span>
+      </div>
+      <div class="lumiel-stat-chip">
+        <span class="lbl">{{localize "LUMIEL.StatusWindow.SpeedLabel"}}</span>
+        <span class="val">{{walkSpeed}}</span>
+      </div>
+      <div class="lumiel-stat-chip">
+        <span class="lbl">{{localize "LUMIEL.StatusWindow.PerceptionLabel"}}</span>
+        <span class="val">{{passivePerception}}</span>
+      </div>
+    </div>
+  </section>
+
+  {{!-- Attributs fondamentaux --}}
+  <section class="lumiel-panel">
+    <h3 class="lumiel-section-title"><i class="fa-solid fa-chart-simple"></i> {{localize "LUMIEL.StatusWindow.AbilitiesSection"}}</h3>
+    <div class="lumiel-abilities-grid">
+      {{#each abilities as |ab|}}
+        <button type="button"
+                class="lumiel-ability-card"
+                data-action="rollAbility"
+                data-ability="{{ab.key}}"
+                title="{{localize 'LUMIEL.StatusWindow.RollAbilityHint'}}">
+          <div class="lumiel-ab-top">
+            <span class="lumiel-ab-short">{{ab.short}}</span>
+            <span class="lumiel-ab-mod">{{ab.modFormatted}}</span>
+          </div>
+          <div class="lumiel-ab-score">{{ab.value}}</div>
+          <div class="lumiel-ab-bar">
+            <div class="lumiel-ab-bar-fill" style="width: {{ab.barPercent}}%;"></div>
+          </div>
+          <div class="lumiel-ab-save">JS {{ab.saveFormatted}}</div>
+        </button>
+      {{/each}}
+    </div>
+  </section>
+
+  {{!-- Emplacements de sorts --}}
+  <section class="lumiel-panel">
+    <h3 class="lumiel-section-title"><i class="fa-solid fa-wand-magic-sparkles"></i> {{localize "LUMIEL.StatusWindow.EtherSection"}}</h3>
+    {{#if spellSlots.length}}
+      <div class="lumiel-slots-row">
+        {{#each spellSlots as |slot|}}
+          <div class="lumiel-slot-pill">
+            <span class="slot-lvl">{{slot.label}}</span>
+            <span class="slot-val">{{slot.value}} / {{slot.max}}</span>
+          </div>
+        {{/each}}
+      </div>
+    {{else}}
+      <p class="lumiel-muted">{{localize "LUMIEL.StatusWindow.NoSpellSlots"}}</p>
+    {{/if}}
+  </section>
+
+  {{!-- Registre des Titres --}}
+  <section class="lumiel-panel">
+    <h3 class="lumiel-section-title"><i class="fa-solid fa-award"></i> {{localize "LUMIEL.StatusWindow.TitlesSection"}}</h3>
+    {{#if titles.length}}
+      <p class="lumiel-titles-hint"><i class="fa-solid fa-wand-magic-sparkles"></i> {{localize "LUMIEL.StatusWindow.TitlesEffectHint"}}</p>
+      <div class="lumiel-titles-list">
+        {{#each titles as |title|}}
+          <div class="lumiel-title-row {{#if title.isActive}}is-active{{/if}}" style="--lumiel-rarity-color: {{title.rarityColor}};">
+            <div class="lumiel-title-left">
+              {{#if title.img}}
+                <img src="{{title.img}}" alt="" class="lumiel-title-icon" />
+              {{/if}}
+              <div class="lumiel-title-info">
+                <div class="lumiel-title-head">
+                  <span class="lumiel-title-name">« {{title.name}} »</span>
+                  <span class="lumiel-rarity-tag">{{title.rarityLabel}}</span>
+                  {{#if title.bonusLabel}}
+                    <span class="lumiel-title-bonus-tag">{{title.bonusLabel}}</span>
+                  {{/if}}
+                </div>
+                {{#if title.description}}
+                  <p class="lumiel-title-desc">{{title.description}}</p>
+                {{/if}}
+              </div>
+            </div>
+            <div class="lumiel-title-actions">
+              {{#if title.isActive}}
+                <span class="lumiel-equipped-badge">{{localize "LUMIEL.StatusWindow.EquippedBadge"}}</span>
+                {{#if ../canEditTitles}}
+                  <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="unequipTitle">
+                    {{localize "LUMIEL.StatusWindow.UnequipButton"}}
+                  </button>
+                {{/if}}
+              {{else if ../canEditTitles}}
+                <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="equipTitle" data-title-id="{{title.id}}">
+                  {{localize "LUMIEL.StatusWindow.EquipButton"}}
+                </button>
+              {{/if}}
+            </div>
+          </div>
+        {{/each}}
+      </div>
+    {{else}}
+      <p class="lumiel-muted">{{localize "LUMIEL.StatusWindow.NoTitlesUnlocked"}}</p>
+    {{/if}}
+  </section>
+
+  {{#if systemNote}}
+    <section class="lumiel-panel lumiel-note-panel">
+      <h3 class="lumiel-section-title"><i class="fa-solid fa-terminal"></i> {{localize "LUMIEL.StatusWindow.SystemNoteSection"}}</h3>
+      <p class="lumiel-system-note">{{systemNote}}</p>
+    </section>
+  {{/if}}
+
+  {{!-- Pied / Contrôles rapides MJ & Fiche --}}
+  <footer class="lumiel-status-footer">
+    <button type="button" class="lumiel-btn" data-action="openCharacterSheet">
+      <i class="fa-solid fa-scroll"></i> {{localize "LUMIEL.StatusWindow.OpenSheetButton"}}
+    </button>
+
+    {{#if isGM}}
+      <div class="lumiel-gm-inline">
+        <span class="lumiel-gm-kicker"><i class="fa-solid fa-user-shield"></i> {{localize "LUMIEL.StatusWindow.GmBarTitle"}}</span>
+        <select name="gmRank" class="lumiel-select" aria-label="{{localize 'LUMIEL.StatusWindow.RankLabel'}}">
+          {{#each rankChoices as |r|}}
+            <option value="{{r.id}}" {{#if r.selected}}selected{{/if}}>Rang {{r.label}} — {{r.subtitle}}</option>
+          {{/each}}
+        </select>
+        <button type="button" class="lumiel-btn lumiel-btn-primary" data-action="gmApplyRank">
+          <i class="fa-solid fa-bolt"></i> {{localize "LUMIEL.StatusWindow.ApplyRankButton"}}
+        </button>
+        <button type="button" class="lumiel-btn" data-action="gmLaunchQuiz">
+          <i class="fa-solid fa-clipboard-question"></i> {{localize "LUMIEL.StatusWindow.OpenQuizButton"}}
+        </button>
+        <button type="button" class="lumiel-btn" data-action="gmSendMessage">
+          <i class="fa-solid fa-tower-broadcast"></i> {{localize "LUMIEL.StatusWindow.OpenMessageButton"}}
+        </button>
+        <button type="button" class="lumiel-btn" data-action="gmOpenDashboard">
+          <i class="fa-solid fa-sliders"></i> {{localize "LUMIEL.StatusWindow.OpenGmConsoleButton"}}
+        </button>
+      </div>
+    {{/if}}
+  </footer>
+</div>

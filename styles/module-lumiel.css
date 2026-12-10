@@ -1,0 +1,2068 @@
+@layer module-lumiel {
+  /* ========================================================================
+     1. VARIABLES & BASE HOLOGRAPHIQUE BLEU NÉON
+     ======================================================================== */
+  .module-lumiel.lumiel-app {
+    --lumiel-bg-deep: rgba(6, 13, 28, 0.96);
+    --lumiel-bg-panel: rgba(11, 24, 52, 0.78);
+    --lumiel-bg-card: rgba(14, 32, 68, 0.65);
+    --lumiel-cyan: #00e5ff;
+    --lumiel-blue: #2b8cff;
+    --lumiel-text: #e6f7ff;
+    --lumiel-muted: #8cb2d4;
+    --lumiel-border: rgba(0, 229, 255, 0.34);
+    --lumiel-border-strong: rgba(0, 229, 255, 0.72);
+    --lumiel-danger: #ff3b9a;
+    --lumiel-success: #34d399;
+    --lumiel-warn: #fbbf24;
+    --lumiel-font-hud: "Consolas", "Bahnschrift", "Segoe UI", sans-serif;
+
+    color: var(--lumiel-text);
+    font-family: var(--font-sans, var(--lumiel-font-hud));
+  }
+
+  .module-lumiel.lumiel-app .window-header {
+    background: linear-gradient(90deg, #07142b 0%, #0d2754 50%, #07142b 100%);
+    border-bottom: 1px solid var(--lumiel-border-strong);
+    color: var(--lumiel-cyan);
+    text-shadow: 0 0 8px rgba(0, 229, 255, 0.55);
+  }
+
+  .module-lumiel.lumiel-app .window-content {
+    background:
+      radial-gradient(circle at 15% 10%, rgba(0, 229, 255, 0.12), transparent 45%),
+      radial-gradient(circle at 85% 90%, rgba(43, 140, 255, 0.14), transparent 50%),
+      var(--lumiel-bg-deep);
+    padding: 0;
+    overflow-y: auto;
+  }
+
+  .lumiel-hud-shell {
+    position: relative;
+    padding: 1rem 1.15rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    min-height: 100%;
+  }
+
+  .lumiel-scanlines {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0, 229, 255, 0.025) 0px,
+      rgba(0, 229, 255, 0.025) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+    z-index: 0;
+  }
+
+  .lumiel-hud-shell > *:not(.lumiel-scanlines) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .lumiel-panel {
+    position: relative;
+    background: var(--lumiel-bg-panel);
+    border: 1px solid var(--lumiel-border);
+    border-radius: 6px;
+    padding: 0.85rem 1rem;
+    box-shadow:
+      0 0 18px rgba(0, 229, 255, 0.08),
+      inset 0 0 18px rgba(43, 140, 255, 0.07);
+  }
+
+  .lumiel-panel::before,
+  .lumiel-panel::after {
+    content: "";
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-color: var(--lumiel-cyan);
+    border-style: solid;
+    pointer-events: none;
+  }
+
+  .lumiel-panel::before {
+    top: -1px;
+    left: -1px;
+    border-width: 2px 0 0 2px;
+  }
+
+  .lumiel-panel::after {
+    bottom: -1px;
+    right: -1px;
+    border-width: 0 2px 2px 0;
+  }
+
+  .lumiel-sys-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.55rem;
+  }
+
+  .lumiel-sys-tag {
+    font-family: var(--lumiel-font-hud);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--lumiel-cyan);
+    text-shadow: 0 0 8px rgba(0, 229, 255, 0.55);
+  }
+
+  .lumiel-section-title {
+    margin: 0 0 0.65rem;
+    font-size: 0.82rem;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--lumiel-cyan);
+    border-bottom: 1px solid rgba(0, 229, 255, 0.22);
+    padding-bottom: 0.35rem;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .lumiel-muted {
+    color: var(--lumiel-muted);
+    font-size: 0.85rem;
+    margin: 0.2rem 0;
+  }
+
+  /* ========================================================================
+     2. BOUTONS, INPUTS & FOCUS ACCESSIBLE
+     ======================================================================== */
+  .module-lumiel.lumiel-app button {
+    height: auto;
+    min-height: 0;
+    line-height: 1.35;
+    white-space: normal;
+    margin: 0;
+    box-sizing: border-box;
+  }
+
+  .module-lumiel .lumiel-btn {
+    width: auto;
+    min-height: 34px;
+    flex: 0 0 auto;
+    background: rgba(14, 38, 82, 0.88);
+    color: var(--lumiel-text);
+    border: 1px solid var(--lumiel-border);
+    border-radius: 4px;
+    padding: 0.42rem 0.78rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: var(--cursor-pointer, pointer);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease, background 0.15s ease;
+  }
+
+  .module-lumiel .lumiel-btn:hover:not(:disabled) {
+    border-color: var(--lumiel-cyan);
+    background: rgba(0, 229, 255, 0.16);
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.35);
+    transform: translateY(-1px);
+  }
+
+  .module-lumiel .lumiel-btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+
+  .module-lumiel .lumiel-btn-primary {
+    background: linear-gradient(135deg, rgba(0, 174, 255, 0.32), rgba(0, 229, 255, 0.22));
+    border-color: var(--lumiel-cyan);
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.24);
+  }
+
+  .module-lumiel .lumiel-btn-danger {
+    background: linear-gradient(135deg, rgba(190, 24, 93, 0.42), rgba(255, 59, 154, 0.24));
+    border-color: rgba(255, 59, 154, 0.75);
+    color: #ffe4f2;
+  }
+
+  .module-lumiel .lumiel-btn-danger:hover:not(:disabled) {
+    border-color: #ff6cb5;
+    background: rgba(255, 59, 154, 0.35);
+    box-shadow: 0 0 14px rgba(255, 59, 154, 0.45);
+  }
+
+  .module-lumiel .lumiel-btn-sm {
+    padding: 0.28rem 0.55rem;
+    font-size: 0.78rem;
+  }
+
+  .module-lumiel .lumiel-btn-lg {
+    padding: 0.65rem 1.2rem;
+    font-size: 0.95rem;
+  }
+
+  .module-lumiel .lumiel-select,
+  .module-lumiel .lumiel-input,
+  .module-lumiel .lumiel-textarea {
+    background: rgba(5, 13, 30, 0.92);
+    color: var(--lumiel-text);
+    border: 1px solid var(--lumiel-border);
+    border-radius: 4px;
+    padding: 0.38rem 0.55rem;
+    font-size: 0.85rem;
+  }
+
+  .module-lumiel .lumiel-select {
+    height: auto;
+    min-height: 32px;
+  }
+
+  .module-lumiel .lumiel-textarea {
+    width: 100%;
+    resize: vertical;
+    font-family: inherit;
+    line-height: 1.45;
+    margin-bottom: 0.6rem;
+  }
+
+  .module-lumiel :is(button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--lumiel-cyan);
+    outline-offset: 2px;
+  }
+
+  /* ========================================================================
+     3. FENÊTRE DE STATUT ISEKAI
+     ======================================================================== */
+  .lumiel-awakening-chip {
+    font-size: 0.75rem;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--lumiel-border);
+    background: rgba(9, 25, 54, 0.85);
+  }
+
+  .lumiel-awakening-chip.is-done {
+    border-color: rgba(52, 211, 153, 0.6);
+    color: #6ee7b7;
+  }
+
+  .lumiel-awakening-chip.is-pending {
+    border-color: rgba(251, 191, 36, 0.65);
+    color: #fde68a;
+  }
+
+  .lumiel-identity-grid {
+    display: grid;
+    grid-template-columns: 96px 1fr 136px;
+    gap: 0.95rem;
+    align-items: center;
+    background: var(--lumiel-bg-panel);
+    border: 1px solid var(--lumiel-border-strong);
+    border-radius: 6px;
+    padding: 0.85rem;
+    box-shadow: 0 0 22px rgba(0, 229, 255, 0.14);
+  }
+
+  .lumiel-avatar-frame {
+    position: relative;
+    width: 96px;
+    height: 96px;
+    border: 2px solid var(--lumiel-cyan);
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.35);
+    background: #040a16;
+  }
+
+  .lumiel-avatar-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border: none;
+  }
+
+  .lumiel-level-badge {
+    position: absolute;
+    bottom: 0;
+    inset-inline: 0;
+    background: rgba(4, 12, 28, 0.88);
+    border-top: 1px solid var(--lumiel-border);
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--lumiel-cyan);
+    padding: 0.12rem 0;
+  }
+
+  .lumiel-actor-name {
+    margin: 0 0 0.25rem;
+    font-size: 1.32rem;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 0 0 10px rgba(0, 229, 255, 0.45);
+    border: none;
+  }
+
+  .lumiel-class-line {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--lumiel-cyan);
+    margin-bottom: 0.4rem;
+  }
+
+  .lumiel-class-line.is-troll {
+    color: #ff77b7;
+  }
+
+  .lumiel-submeta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .lumiel-pill {
+    font-size: 0.74rem;
+    padding: 0.14rem 0.5rem;
+    border-radius: 4px;
+    background: rgba(6, 17, 39, 0.85);
+    border: 1px solid rgba(0, 229, 255, 0.24);
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-active-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.82rem;
+  }
+
+  .lumiel-field-kicker {
+    color: var(--lumiel-muted);
+    font-size: 0.74rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .lumiel-title-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--lumiel-rarity-color, var(--lumiel-cyan));
+    border: 1px solid var(--lumiel-rarity-color, var(--lumiel-cyan));
+    background: rgba(7, 17, 38, 0.9);
+    border-radius: 4px;
+    padding: 0.14rem 0.5rem;
+    font-weight: 700;
+  }
+
+  .lumiel-title-mini-icon {
+    width: 18px;
+    height: 18px;
+    object-fit: cover;
+    border-radius: 3px;
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    vertical-align: middle;
+  }
+
+  .lumiel-title-bonus-pill {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    border-radius: 4px;
+    padding: 0.14rem 0.46rem;
+  }
+
+  .lumiel-rank-emblem {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0.55rem 0.4rem;
+    border-radius: 6px;
+    border: 2px solid var(--lumiel-rank-color, var(--lumiel-cyan));
+    background: radial-gradient(circle, rgba(0, 229, 255, 0.14), rgba(4, 10, 24, 0.92));
+    box-shadow: 0 0 18px var(--lumiel-rank-glow, rgba(0, 229, 255, 0.45));
+  }
+
+  .lumiel-rank-kicker {
+    font-size: 0.65rem;
+    letter-spacing: 0.14em;
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-rank-glyph {
+    font-family: var(--lumiel-font-hud);
+    font-size: 2.15rem;
+    line-height: 1.05;
+    font-weight: 900;
+    color: var(--lumiel-rank-color, var(--lumiel-cyan));
+    text-shadow: 0 0 14px var(--lumiel-rank-glow, rgba(0, 229, 255, 0.65));
+  }
+
+  .lumiel-rank-emblem.rank-sss .lumiel-rank-glyph {
+    background: linear-gradient(90deg, #00e5ff, #fde047, #ff3b9a, #00e5ff);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: lumiel-shimmer 2.8s linear infinite;
+  }
+
+  .lumiel-rank-subtitle {
+    font-size: 0.68rem;
+    color: var(--lumiel-text);
+    opacity: 0.9;
+    margin-top: 0.15rem;
+  }
+
+  /* Barres de PV / XP */
+  .lumiel-bars-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .lumiel-bar-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    margin-bottom: 0.22rem;
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-bar-numbers strong {
+    color: #ffffff;
+  }
+
+  .lumiel-temp-hp {
+    color: var(--lumiel-cyan);
+  }
+
+  .lumiel-progress-track {
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(4, 11, 24, 0.95);
+    border: 1px solid rgba(0, 229, 255, 0.25);
+    overflow: hidden;
+  }
+
+  .lumiel-progress-fill {
+    height: 100%;
+    transition: width 0.25s ease;
+  }
+
+  .lumiel-progress-track.is-hp .lumiel-progress-fill {
+    background: linear-gradient(90deg, #0ea5e9, #34d399);
+    box-shadow: 0 0 10px rgba(52, 211, 153, 0.6);
+  }
+
+  .lumiel-progress-track.is-xp .lumiel-progress-fill {
+    background: linear-gradient(90deg, #2b8cff, #00e5ff);
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.55);
+  }
+
+  .lumiel-progress-track.is-quiz .lumiel-progress-fill {
+    background: linear-gradient(90deg, #00a8ff, #00e5ff);
+  }
+
+  .lumiel-combat-chips {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .lumiel-stat-chip {
+    background: var(--lumiel-bg-card);
+    border: 1px solid rgba(0, 229, 255, 0.26);
+    border-radius: 5px;
+    padding: 0.45rem 0.5rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .lumiel-stat-chip .lbl {
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-stat-chip .val {
+    font-size: 1.12rem;
+    font-weight: 800;
+    color: #ffffff;
+    text-shadow: 0 0 8px rgba(0, 229, 255, 0.4);
+  }
+
+  /* 6 Caractéristiques */
+  .lumiel-abilities-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .lumiel-ability-card {
+    width: 100%;
+    height: auto;
+    min-height: 92px;
+    background: var(--lumiel-bg-card);
+    border: 1px solid rgba(0, 229, 255, 0.28);
+    border-radius: 5px;
+    padding: 0.5rem 0.45rem;
+    color: var(--lumiel-text);
+    cursor: var(--cursor-pointer, pointer);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 0.25rem;
+    transition: border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+  }
+
+  .lumiel-ability-card:hover {
+    border-color: var(--lumiel-cyan);
+    transform: translateY(-2px);
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.35);
+  }
+
+  .lumiel-ab-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.72rem;
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-ab-mod {
+    font-weight: 800;
+    color: var(--lumiel-cyan);
+    font-size: 0.92rem;
+  }
+
+  .lumiel-ab-score {
+    font-size: 1.28rem;
+    font-weight: 800;
+    text-align: center;
+    color: #ffffff;
+  }
+
+  .lumiel-ab-bar {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(4, 11, 24, 0.9);
+    overflow: hidden;
+  }
+
+  .lumiel-ab-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #2b8cff, #00e5ff);
+  }
+
+  .lumiel-ab-save {
+    text-align: center;
+    font-size: 0.68rem;
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-slots-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .lumiel-slot-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.28rem 0.6rem;
+    border-radius: 4px;
+    background: var(--lumiel-bg-card);
+    border: 1px solid rgba(0, 229, 255, 0.32);
+    font-size: 0.8rem;
+  }
+
+  .lumiel-slot-pill .slot-lvl {
+    color: var(--lumiel-cyan);
+    font-weight: 700;
+  }
+
+  /* Titres */
+  .lumiel-titles-hint {
+    margin: 0 0 0.55rem;
+    font-size: 0.74rem;
+    color: var(--lumiel-muted);
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .lumiel-titles-hint i {
+    color: var(--lumiel-cyan);
+  }
+
+  .lumiel-titles-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .lumiel-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.48rem 0.65rem;
+    border-radius: 5px;
+    background: var(--lumiel-bg-card);
+    border: 1px solid rgba(0, 229, 255, 0.2);
+    border-left: 3px solid var(--lumiel-rarity-color, var(--lumiel-cyan));
+  }
+
+  .lumiel-title-row.is-active {
+    background: rgba(0, 229, 255, 0.11);
+    border-color: var(--lumiel-rarity-color, var(--lumiel-cyan));
+  }
+
+  .lumiel-title-left {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
+  .lumiel-title-icon {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    object-fit: cover;
+    border-radius: 5px;
+    border: 1px solid var(--lumiel-rarity-color, var(--lumiel-cyan));
+    background: rgba(4, 10, 24, 0.95);
+    box-shadow: 0 0 8px rgba(0, 229, 255, 0.2);
+  }
+
+  .lumiel-title-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .lumiel-title-name {
+    font-weight: 700;
+    color: var(--lumiel-rarity-color, #ffffff);
+  }
+
+  .lumiel-rarity-tag {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    padding: 0.08rem 0.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--lumiel-rarity-color, var(--lumiel-border));
+    color: var(--lumiel-rarity-color, var(--lumiel-muted));
+  }
+
+  .lumiel-title-bonus-tag {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.08rem 0.45rem;
+    border-radius: 4px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #6ee7b7;
+  }
+
+  .lumiel-title-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-shrink: 0;
+  }
+
+  .lumiel-title-desc {
+    margin: 0.18rem 0 0;
+    font-size: 0.78rem;
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-equipped-badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #6ee7b7;
+    border: 1px solid rgba(52, 211, 153, 0.6);
+    border-radius: 4px;
+    padding: 0.2rem 0.48rem;
+  }
+
+  .lumiel-system-note {
+    margin: 0;
+    font-family: var(--lumiel-font-hud);
+    font-size: 0.86rem;
+    color: #bae6fd;
+  }
+
+  .lumiel-status-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .lumiel-gm-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 5px;
+    background: rgba(9, 21, 46, 0.9);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+  }
+
+  .lumiel-gm-kicker {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--lumiel-cyan);
+    margin-right: 0.25rem;
+  }
+
+  /* ========================================================================
+     4. QCM D'ÉVEIL DE L'ENTREPÔT
+     ======================================================================== */
+  .lumiel-preview-banner {
+    background: rgba(251, 191, 36, 0.18);
+    border: 1px solid rgba(251, 191, 36, 0.75);
+    color: #fde68a;
+    border-radius: 4px;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+  }
+
+  .lumiel-stepper {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+
+  .lumiel-step {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.45rem;
+    border-radius: 4px;
+    background: rgba(8, 20, 44, 0.8);
+    border: 1px solid rgba(0, 229, 255, 0.16);
+    font-size: 0.68rem;
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-step.is-active {
+    border-color: var(--lumiel-cyan);
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.28);
+  }
+
+  .lumiel-step.is-done {
+    border-color: rgba(52, 211, 153, 0.45);
+    color: #6ee7b7;
+  }
+
+  .lumiel-step-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+
+  .lumiel-hologram-emblem {
+    text-align: center;
+    font-size: 2.8rem;
+    color: var(--lumiel-cyan);
+    text-shadow: 0 0 18px rgba(0, 229, 255, 0.7);
+    margin: 0.25rem 0 0.75rem;
+  }
+
+  .lumiel-narrative-box {
+    background: rgba(4, 11, 25, 0.8);
+    border-left: 3px solid var(--lumiel-cyan);
+    padding: 0.85rem 1.05rem;
+    border-radius: 4px;
+    font-size: 0.96rem;
+    line-height: 1.55;
+    margin-bottom: 1rem;
+  }
+
+  .lumiel-narrative-box p {
+    margin: 0 0 0.7rem;
+  }
+
+  .lumiel-narrative-box p:last-child {
+    margin-bottom: 0;
+  }
+
+  .lumiel-center-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.7rem;
+    flex-wrap: wrap;
+  }
+
+  .lumiel-question-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .lumiel-question-head h3 {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--lumiel-cyan);
+    border: none;
+  }
+
+  .lumiel-reward-hint {
+    font-size: 0.75rem;
+    color: #fde68a;
+  }
+
+  .lumiel-prompt-text {
+    font-size: 0.96rem;
+    line-height: 1.45;
+    color: #f0f9ff;
+    margin: 0.65rem 0 0.85rem;
+  }
+
+  .lumiel-memory-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    align-items: stretch;
+  }
+
+  .lumiel-memory-grid .lumiel-choice-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .lumiel-choice-card {
+    width: 100%;
+    height: auto;
+    min-height: 76px;
+    background: var(--lumiel-bg-card);
+    border: 1px solid rgba(0, 229, 255, 0.28);
+    border-radius: 6px;
+    padding: 0.72rem 0.85rem;
+    color: var(--lumiel-text);
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.65rem;
+    text-align: left;
+    white-space: normal;
+    overflow: visible;
+    cursor: var(--cursor-pointer, pointer);
+    transition: border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+  }
+
+  .lumiel-choice-card:hover {
+    border-color: var(--lumiel-cyan);
+    background: rgba(0, 229, 255, 0.13);
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.28);
+    transform: translateY(-1px);
+  }
+
+  .lumiel-choice-icon {
+    flex-shrink: 0;
+    width: 1.65rem;
+    text-align: center;
+    font-size: 1.25rem;
+    color: var(--lumiel-cyan);
+    margin-top: 0.1rem;
+  }
+
+  .lumiel-choice-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .lumiel-choice-text {
+    font-size: 0.86rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .lumiel-choice-meta {
+    font-size: 0.73rem;
+    color: var(--lumiel-muted);
+    margin-top: 0;
+  }
+
+  .lumiel-quip-banner {
+    background: rgba(0, 229, 255, 0.1);
+    border: 1px solid rgba(0, 229, 255, 0.42);
+    border-radius: 5px;
+    padding: 0.48rem 0.7rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.84rem;
+    color: #cffafe;
+  }
+
+  .lumiel-quip-kicker {
+    font-weight: 700;
+    color: var(--lumiel-cyan);
+  }
+
+  .lumiel-question-progress {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--lumiel-cyan);
+    margin-bottom: 0.3rem;
+  }
+
+  .lumiel-options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.48rem;
+  }
+
+  .lumiel-option-btn {
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    background: var(--lumiel-bg-card);
+    border: 1px solid rgba(0, 229, 255, 0.26);
+    border-radius: 5px;
+    padding: 0.68rem 0.85rem;
+    color: var(--lumiel-text);
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.65rem;
+    text-align: left;
+    white-space: normal;
+    font-size: 0.88rem;
+    line-height: 1.38;
+    cursor: var(--cursor-pointer, pointer);
+    transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+  }
+
+  .lumiel-option-btn:hover {
+    border-color: var(--lumiel-cyan);
+    background: rgba(0, 229, 255, 0.15);
+    transform: translateX(3px);
+  }
+
+  .lumiel-option-bullet {
+    color: var(--lumiel-cyan);
+    flex-shrink: 0;
+    margin-top: 0.14rem;
+  }
+
+  .lumiel-option-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .lumiel-quiz-nav {
+    margin-top: 0.9rem;
+    display: flex;
+    justify-content: flex-start;
+  }
+
+  .lumiel-kicker-row {
+    font-size: 0.74rem;
+    letter-spacing: 0.1em;
+    color: var(--lumiel-cyan);
+    margin-bottom: 0.45rem;
+    font-weight: 700;
+  }
+
+  .lumiel-candidates-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin-bottom: 0.8rem;
+  }
+
+  .lumiel-candidate-card {
+    background: var(--lumiel-bg-card);
+    border: 1px solid rgba(0, 229, 255, 0.28);
+    border-radius: 6px;
+    padding: 0.65rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .lumiel-candidate-card.is-best {
+    border-color: var(--lumiel-cyan);
+    box-shadow: 0 0 16px rgba(0, 229, 255, 0.24);
+  }
+
+  .lumiel-candidate-top {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .lumiel-candidate-top img {
+    width: 42px;
+    height: 42px;
+    border-radius: 5px;
+    border: 1px solid var(--lumiel-border);
+    object-fit: cover;
+  }
+
+  .lumiel-candidate-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .lumiel-candidate-name {
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: #ffffff;
+  }
+
+  .lumiel-candidate-tags {
+    font-size: 0.72rem;
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-compat-badge {
+    text-align: right;
+    color: var(--lumiel-cyan);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .lumiel-compat-badge strong {
+    font-size: 1.05rem;
+  }
+
+  .lumiel-compat-badge small {
+    font-size: 0.64rem;
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-candidate-quip {
+    margin: 0;
+    font-size: 0.79rem;
+    color: #bae6fd;
+    font-style: italic;
+    flex: 1;
+  }
+
+  .lumiel-candidate-card .lumiel-btn,
+  .lumiel-duel-card .lumiel-btn {
+    width: 100%;
+  }
+
+  .lumiel-drawer-toggle-row {
+    margin-bottom: 0.55rem;
+  }
+
+  .lumiel-all-classes-drawer {
+    background: rgba(4, 11, 24, 0.88);
+    border: 1px solid var(--lumiel-border);
+    border-radius: 5px;
+    padding: 0.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .lumiel-catalog-scroll {
+    max-height: 220px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .lumiel-catalog-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.32rem 0.45rem;
+    border-radius: 4px;
+    background: rgba(13, 29, 62, 0.65);
+  }
+
+  .lumiel-catalog-row[hidden] {
+    display: none;
+  }
+
+  .lumiel-catalog-row img {
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+    border: none;
+  }
+
+  .lumiel-catalog-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    font-size: 0.82rem;
+  }
+
+  .lumiel-catalog-info small {
+    color: var(--lumiel-muted);
+    font-size: 0.72rem;
+  }
+
+  /* Duel Final Binaire */
+  .lumiel-duel-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+
+  .lumiel-duel-card {
+    border-radius: 6px;
+    padding: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .lumiel-duel-card.is-real {
+    background: linear-gradient(160deg, rgba(10, 35, 72, 0.9), rgba(6, 18, 42, 0.92));
+    border: 1px solid var(--lumiel-cyan);
+    box-shadow: 0 0 22px rgba(0, 229, 255, 0.22);
+  }
+
+  .lumiel-duel-card.is-troll {
+    background: linear-gradient(160deg, rgba(58, 12, 46, 0.88), rgba(22, 8, 28, 0.94));
+    border: 1px solid rgba(255, 59, 154, 0.78);
+    box-shadow: 0 0 22px rgba(255, 59, 154, 0.22);
+  }
+
+  .lumiel-duel-tag {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .lumiel-duel-card.is-real .lumiel-duel-tag {
+    color: var(--lumiel-cyan);
+  }
+
+  .lumiel-duel-card.is-troll .lumiel-duel-tag {
+    color: #ff77b7;
+  }
+
+  .lumiel-duel-hero {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .lumiel-duel-hero img {
+    width: 54px;
+    height: 54px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  .lumiel-duel-hero h4 {
+    margin: 0;
+    font-size: 1.05rem;
+    color: #ffffff;
+    border: none;
+  }
+
+  .lumiel-duel-sub {
+    font-size: 0.78rem;
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-duel-desc,
+  .lumiel-duel-quip {
+    margin: 0;
+    font-size: 0.83rem;
+    line-height: 1.4;
+    color: #e2f1ff;
+  }
+
+  .lumiel-duel-specs {
+    margin: 0;
+    padding-left: 1.1rem;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    flex: 1;
+  }
+
+  .lumiel-duel-specs li.is-bonus {
+    color: #6ee7b7;
+  }
+
+  .lumiel-duel-specs li.is-malus {
+    color: #fda4af;
+  }
+
+  .lumiel-troll-reason {
+    background: rgba(255, 59, 154, 0.14);
+    border-left: 3px solid #ff3b9a;
+    border-radius: 4px;
+    padding: 0.45rem 0.6rem;
+    font-size: 0.78rem;
+    font-style: italic;
+    line-height: 1.38;
+    color: #ffd5ea;
+  }
+
+  .lumiel-troll-reason strong {
+    font-style: normal;
+    color: #ff8dc4;
+  }
+
+  .lumiel-complete-panel {
+    text-align: center;
+    padding: 1.5rem 1rem;
+  }
+
+  .lumiel-complete-emblem {
+    font-size: 3rem;
+    color: var(--lumiel-cyan);
+    margin-bottom: 0.45rem;
+  }
+
+  .lumiel-complete-panel.is-troll .lumiel-complete-emblem {
+    color: #ff3b9a;
+  }
+
+  .lumiel-complete-title {
+    margin: 0 0 0.35rem;
+    border: none;
+    color: #ffffff;
+  }
+
+  .lumiel-complete-summary {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.65rem 1.2rem;
+    margin: 0.6rem auto 1rem;
+    background: rgba(4, 12, 28, 0.85);
+    border: 1px solid var(--lumiel-border);
+    border-radius: 5px;
+  }
+
+  /* ========================================================================
+     5. CONSOLE ADMINISTRATEUR MJ
+     ======================================================================== */
+  .lumiel-tabs-bar {
+    display: flex;
+    gap: 0.45rem;
+    border-bottom: 1px solid var(--lumiel-border);
+    padding-bottom: 0.45rem;
+  }
+
+  .lumiel-tab-btn {
+    width: auto;
+    height: auto;
+    background: rgba(9, 20, 46, 0.8);
+    color: var(--lumiel-muted);
+    border: 1px solid rgba(0, 229, 255, 0.22);
+    border-radius: 4px;
+    padding: 0.45rem 0.85rem;
+    font-weight: 700;
+    cursor: var(--cursor-pointer, pointer);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .lumiel-tab-btn.is-active {
+    color: #ffffff;
+    border-color: var(--lumiel-cyan);
+    background: rgba(0, 229, 255, 0.16);
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
+  }
+
+  .lumiel-gm-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .lumiel-checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.84rem;
+    cursor: var(--cursor-pointer, pointer);
+  }
+
+  .lumiel-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .lumiel-gm-players-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .lumiel-gm-player-card {
+    background: var(--lumiel-bg-card);
+    border: 1px solid rgba(0, 229, 255, 0.25);
+    border-radius: 6px;
+    padding: 0.65rem 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .lumiel-gm-player-top {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .lumiel-gm-avatar {
+    width: 52px;
+    height: 52px;
+    border-radius: 5px;
+    border: 1px solid var(--lumiel-cyan);
+    object-fit: cover;
+  }
+
+  .lumiel-gm-player-id {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .lumiel-gm-name-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.96rem;
+  }
+
+  .lumiel-online-pill {
+    font-size: 0.68rem;
+    padding: 0.08rem 0.45rem;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.2);
+    color: #cbd5e1;
+  }
+
+  .lumiel-online-pill.is-online {
+    background: rgba(52, 211, 153, 0.22);
+    color: #6ee7b7;
+    border: 1px solid rgba(52, 211, 153, 0.5);
+  }
+
+  .lumiel-gm-meta-row,
+  .lumiel-gm-title-line {
+    font-size: 0.78rem;
+    color: var(--lumiel-muted);
+    margin-top: 0.15rem;
+  }
+
+  .lumiel-quiz-status.is-done {
+    color: #6ee7b7;
+  }
+
+  .lumiel-quiz-status.is-troll {
+    color: #ff77b7;
+  }
+
+  .lumiel-quiz-status.is-progress {
+    color: #fde68a;
+  }
+
+  .lumiel-gm-rank-box {
+    border: 1px solid var(--lumiel-rank-color, var(--lumiel-cyan));
+    border-radius: 5px;
+    padding: 0.25rem 0.6rem;
+    text-align: center;
+    min-width: 64px;
+    background: rgba(4, 10, 24, 0.85);
+  }
+
+  .lumiel-gm-rank-box .lbl {
+    display: block;
+    font-size: 0.6rem;
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-gm-rank-box .glyph {
+    font-size: 1.2rem;
+    font-weight: 900;
+    color: var(--lumiel-rank-color, var(--lumiel-cyan));
+  }
+
+  .lumiel-gm-player-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    border-top: 1px solid rgba(0, 229, 255, 0.14);
+    padding-top: 0.45rem;
+  }
+
+  .lumiel-gm-rank-editor,
+  .lumiel-gm-quick-btns {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .lumiel-packs-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .lumiel-pack-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.55rem;
+    border-radius: 4px;
+    background: rgba(8, 18, 40, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    font-size: 0.78rem;
+    cursor: var(--cursor-pointer, pointer);
+  }
+
+  .lumiel-pack-chip.is-included {
+    border-color: var(--lumiel-cyan);
+    color: #ffffff;
+  }
+
+  .lumiel-pack-chip .pack-count {
+    font-weight: 700;
+    color: var(--lumiel-cyan);
+  }
+
+  .lumiel-table-scroll {
+    max-height: 360px;
+    overflow-y: auto;
+    border: 1px solid rgba(0, 229, 255, 0.22);
+    border-radius: 4px;
+  }
+
+  .lumiel-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+  }
+
+  .lumiel-table th,
+  .lumiel-table td {
+    padding: 0.38rem 0.5rem;
+    border-bottom: 1px solid rgba(0, 229, 255, 0.12);
+    text-align: left;
+  }
+
+  .lumiel-table th {
+    background: rgba(5, 14, 34, 0.95);
+    color: var(--lumiel-cyan);
+    position: sticky;
+    top: 0;
+  }
+
+  .lumiel-table tr.is-excluded {
+    opacity: 0.48;
+  }
+
+  .lumiel-table-class {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .lumiel-table-class img {
+    width: 22px;
+    height: 22px;
+    border: none;
+  }
+
+  .lumiel-preview-row {
+    display: flex;
+    gap: 0.55rem;
+    align-items: center;
+  }
+
+  .lumiel-troll-overview {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .lumiel-troll-mini {
+    background: var(--lumiel-bg-card);
+    border: 1px solid rgba(255, 59, 154, 0.3);
+    border-radius: 4px;
+    padding: 0.45rem 0.6rem;
+    font-size: 0.78rem;
+  }
+
+  .lumiel-troll-mini-head {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .lumiel-troll-mini-icon {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    object-fit: cover;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 59, 154, 0.55);
+  }
+
+  .lumiel-troll-mini .small {
+    color: var(--lumiel-muted);
+    font-size: 0.72rem;
+    margin-top: 0.18rem;
+  }
+
+  /* Dialogs d'édition MJ */
+  .lumiel-dialog-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .lumiel-dialog-box h4 {
+    margin: 0.25rem 0 0.1rem;
+    font-size: 0.85rem;
+    color: #38bdf8;
+    border: none;
+  }
+
+  .lumiel-dialog-titles-list {
+    max-height: 140px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+  }
+
+  .lumiel-dialog-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.4rem;
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.35);
+  }
+
+  .lumiel-dialog-title-btns {
+    display: inline-flex;
+    gap: 0.3rem;
+  }
+
+  .lumiel-dialog-title-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .lumiel-dialog-title-icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    object-fit: cover;
+    border-radius: 3px;
+    border: 1px solid rgba(0, 229, 255, 0.45);
+  }
+
+  .lumiel-dialog-check {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.84rem;
+  }
+
+  .lumiel-dialog-bonus {
+    color: #34d399;
+    font-weight: 600;
+  }
+
+  .lumiel-custom-effect-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 0.45rem;
+  }
+
+  .lumiel-custom-effect-row[hidden] {
+    display: none;
+  }
+
+  /* ========================================================================
+     6. ALERTES HOLOGRAPHIQUES PLEIN ÉCRAN & CHAT CARDS
+     ======================================================================== */
+  .lumiel-overlay-root {
+    position: fixed;
+    top: 1.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10000;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: min(500px, calc(100vw - 2rem));
+  }
+
+  .lumiel-alert-toast {
+    pointer-events: auto;
+    position: relative;
+    width: 100%;
+    padding: 0.9rem 1.15rem;
+    border-radius: 6px;
+    background: linear-gradient(155deg, rgba(6, 16, 38, 0.96), rgba(9, 28, 62, 0.95));
+    border: 1px solid var(--lumiel-alert-accent, #00e5ff);
+    box-shadow:
+      0 0 28px rgba(0, 229, 255, 0.35),
+      inset 0 0 18px rgba(0, 229, 255, 0.12);
+    color: #e6f7ff;
+    cursor: pointer;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(-18px) scale(0.96);
+    transition: opacity 0.24s ease, transform 0.24s ease;
+  }
+
+  .lumiel-alert-toast.is-visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  .lumiel-alert-toast.is-leaving {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+
+  .lumiel-alert-toast.is-glitch {
+    animation: lumiel-glitch 0.42s ease-in-out 2;
+  }
+
+  .lumiel-alert-scanline {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.03) 0px,
+      rgba(255, 255, 255, 0.03) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+  }
+
+  .lumiel-alert-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.3rem;
+  }
+
+  .lumiel-alert-badge {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: var(--lumiel-alert-accent, #00e5ff);
+  }
+
+  .lumiel-alert-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #ffffff;
+    text-shadow: 0 0 10px rgba(0, 229, 255, 0.45);
+  }
+
+  .lumiel-alert-subtitle {
+    font-size: 0.85rem;
+    color: var(--lumiel-alert-accent, #00e5ff);
+    margin-top: 0.15rem;
+  }
+
+  .lumiel-alert-detail {
+    font-size: 0.79rem;
+    color: #cbd5e1;
+    margin-top: 0.28rem;
+  }
+
+  .lumiel-chat-card {
+    background: linear-gradient(155deg, #071329, #0c2248);
+    border: 1px solid #00e5ff;
+    border-radius: 6px;
+    padding: 0.6rem 0.75rem;
+    color: #e6f7ff;
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
+  }
+
+  .lumiel-chat-card.is-troll {
+    border-color: #ff3b9a;
+    background: linear-gradient(155deg, #24091d, #13081c);
+  }
+
+  .lumiel-chat-header {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    color: #00e5ff;
+    border-bottom: 1px solid rgba(0, 229, 255, 0.25);
+    padding-bottom: 0.3rem;
+    margin-bottom: 0.4rem;
+  }
+
+  .lumiel-chat-card.is-troll .lumiel-chat-header {
+    color: #ff77b7;
+    border-bottom-color: rgba(255, 59, 154, 0.3);
+  }
+
+  .lumiel-chat-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.22rem;
+    font-size: 0.8rem;
+  }
+
+  .lumiel-chat-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .lumiel-chat-row .lbl {
+    color: #93c5fd;
+  }
+
+  .lumiel-chat-row .val.highlight {
+    font-weight: 800;
+    color: #ffffff;
+  }
+
+  .lumiel-chat-row .val.rank {
+    font-weight: 800;
+    color: #00e5ff;
+  }
+
+  .lumiel-chat-card.is-sysmsg {
+    border-color: var(--lumiel-msg-color, #00e5ff);
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.22);
+  }
+
+  .lumiel-chat-card.is-sysmsg .lumiel-chat-header {
+    color: var(--lumiel-msg-color, #00e5ff);
+    border-bottom-color: rgba(255, 255, 255, 0.16);
+  }
+
+  .lumiel-chat-msg-body {
+    color: #e6f7ff;
+    line-height: 1.42;
+    margin: 0.15rem 0;
+  }
+
+  /* ========================================================================
+     7. MESSAGES SYSTÈME HOLOGRAPHIQUES & COMPOSITEUR MJ
+     ======================================================================== */
+  .module-lumiel.lumiel-app.lumiel-sysmsg-app {
+    border: 1px solid var(--lumiel-msg-color, var(--lumiel-cyan));
+    box-shadow: 0 0 28px var(--lumiel-msg-glow, rgba(0, 229, 255, 0.35));
+  }
+
+  .module-lumiel.lumiel-app.lumiel-sysmsg-app .window-header {
+    border-bottom-color: var(--lumiel-msg-color, var(--lumiel-border-strong));
+    color: var(--lumiel-msg-color, var(--lumiel-cyan));
+    text-shadow: 0 0 8px var(--lumiel-msg-glow, rgba(0, 229, 255, 0.55));
+  }
+
+  .lumiel-sysmsg-shell.is-glitch .lumiel-sysmsg-panel {
+    animation: lumiel-glitch 0.42s ease-in-out 2;
+  }
+
+  .lumiel-sysmsg-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  .lumiel-sysmsg-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.71rem;
+    font-weight: 700;
+    padding: 0.16rem 0.52rem;
+    border-radius: 999px;
+    border: 1px solid var(--lumiel-msg-color, var(--lumiel-cyan));
+    background: rgba(6, 16, 36, 0.9);
+    color: var(--lumiel-msg-color, var(--lumiel-cyan));
+  }
+
+  .lumiel-sysmsg-time {
+    font-family: var(--lumiel-font-hud);
+    font-size: 0.72rem;
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-sysmsg-panel {
+    border-color: var(--lumiel-msg-color, var(--lumiel-cyan));
+    box-shadow:
+      0 0 22px var(--lumiel-msg-glow, rgba(0, 229, 255, 0.2)),
+      inset 0 0 18px rgba(43, 140, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .lumiel-sysmsg-panel::before,
+  .lumiel-sysmsg-panel::after {
+    border-color: var(--lumiel-msg-color, var(--lumiel-cyan));
+  }
+
+  .lumiel-sysmsg-hero {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .lumiel-sysmsg-emblem {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    color: var(--lumiel-msg-color, var(--lumiel-cyan));
+    background: rgba(5, 13, 30, 0.9);
+    border: 1px solid var(--lumiel-msg-color, var(--lumiel-cyan));
+    box-shadow: 0 0 16px var(--lumiel-msg-glow, rgba(0, 229, 255, 0.35));
+  }
+
+  .lumiel-sysmsg-titles {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .lumiel-sysmsg-kicker {
+    font-family: var(--lumiel-font-hud);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--lumiel-msg-color, var(--lumiel-cyan));
+    margin-bottom: 0.15rem;
+  }
+
+  .lumiel-sysmsg-title {
+    margin: 0;
+    border: none;
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: #ffffff;
+    text-shadow: 0 0 10px var(--lumiel-msg-glow, rgba(0, 229, 255, 0.4));
+  }
+
+  .lumiel-sysmsg-body {
+    white-space: pre-wrap;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: #eaf6ff;
+    background: rgba(4, 11, 25, 0.78);
+    border-left: 3px solid var(--lumiel-msg-color, var(--lumiel-cyan));
+    border-radius: 4px;
+    padding: 0.75rem 0.95rem;
+  }
+
+  .lumiel-sysmsg-footer {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-family: var(--lumiel-font-hud);
+    font-size: 0.8rem;
+    color: var(--lumiel-msg-color, var(--lumiel-cyan));
+    background: rgba(5, 14, 32, 0.72);
+    border: 1px dashed rgba(255, 255, 255, 0.18);
+    border-radius: 4px;
+    padding: 0.42rem 0.65rem;
+  }
+
+  .lumiel-sysmsg-ack {
+    border-color: var(--lumiel-msg-color, var(--lumiel-cyan));
+    box-shadow: 0 0 14px var(--lumiel-msg-glow, rgba(0, 229, 255, 0.25));
+  }
+
+  /* Compositeur MJ */
+  .lumiel-composer-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    border-color: var(--lumiel-composer-accent, var(--lumiel-border));
+  }
+
+  .lumiel-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .lumiel-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .lumiel-form-field label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--lumiel-cyan);
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .lumiel-field-hint {
+    font-weight: 400;
+    color: var(--lumiel-muted);
+    margin-left: auto;
+  }
+
+  .lumiel-composer-panel .lumiel-textarea {
+    margin-bottom: 0;
+  }
+
+  .lumiel-style-picker {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .lumiel-style-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.45rem 0.35rem;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(6, 16, 38, 0.85);
+    color: var(--lumiel-muted);
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: var(--cursor-pointer, pointer);
+    transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+
+  .lumiel-style-pill i {
+    font-size: 1rem;
+    color: var(--lumiel-pill-color, var(--lumiel-cyan));
+  }
+
+  .lumiel-style-pill:hover {
+    border-color: var(--lumiel-pill-color, var(--lumiel-cyan));
+    color: #ffffff;
+  }
+
+  .lumiel-style-pill.is-active {
+    border-color: var(--lumiel-pill-color, var(--lumiel-cyan));
+    color: #ffffff;
+    background: rgba(11, 28, 62, 0.95);
+    box-shadow: 0 0 14px var(--lumiel-pill-glow, rgba(0, 229, 255, 0.4));
+  }
+
+  .lumiel-composer-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    padding-top: 0.2rem;
+  }
+
+  .lumiel-composer-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  @keyframes lumiel-shimmer {
+    0% { background-position: 0% center; }
+    100% { background-position: 200% center; }
+  }
+
+  @keyframes lumiel-glitch {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(-3px, 1px); }
+    50% { transform: translate(3px, -1px); }
+    75% { transform: translate(-2px, -1px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lumiel-rank-emblem.rank-sss .lumiel-rank-glyph,
+    .lumiel-alert-toast.is-glitch,
+    .lumiel-sysmsg-shell.is-glitch .lumiel-sysmsg-panel {
+      animation: none;
+    }
+
+    .module-lumiel .lumiel-btn,
+    .lumiel-ability-card,
+    .lumiel-choice-card,
+    .lumiel-option-btn,
+    .lumiel-alert-toast,
+    .lumiel-style-pill,
+    .lumiel-progress-fill {
+      transition: none;
+    }
+  }
+}

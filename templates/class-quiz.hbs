@@ -1,0 +1,287 @@
+<div class="lumiel-hud-shell lumiel-quiz-shell">
+  <div class="lumiel-scanlines" aria-hidden="true"></div>
+
+  {{#if previewMode}}
+    <div class="lumiel-preview-banner">
+      <span><i class="fa-solid fa-eye"></i> {{localize "LUMIEL.Quiz.PreviewBanner"}}</span>
+      <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="switchToRealMode">
+        <i class="fa-solid fa-bolt"></i> {{localize "LUMIEL.Quiz.SwitchToRealButton"}}
+      </button>
+    </div>
+  {{/if}}
+
+  {{!-- En-tête et fil d'Ariane --}}
+  <header class="lumiel-quiz-header">
+    <div class="lumiel-sys-strip">
+      <span class="lumiel-sys-tag"><i class="fa-solid fa-terminal"></i> {{localize "LUMIEL.Quiz.HeaderBadge"}}</span>
+      <span class="lumiel-sys-subject">{{actorName}}</span>
+    </div>
+
+    <nav class="lumiel-stepper" aria-label="Étapes de l'éveil">
+      {{#each stepPhases as |step|}}
+        <div class="lumiel-step {{#if step.active}}is-active{{/if}} {{#if step.done}}is-done{{/if}}">
+          <span class="lumiel-step-dot"></span>
+          <span class="lumiel-step-lbl">{{step.label}}</span>
+        </div>
+      {{/each}}
+    </nav>
+  </header>
+
+  {{!-- PHASE 1 : INTRO DANS L'ENTREPÔT --}}
+  {{#if isIntro}}
+    <section class="lumiel-panel lumiel-intro-panel">
+      <div class="lumiel-hologram-emblem" aria-hidden="true">
+        <i class="fa-solid fa-warehouse"></i>
+      </div>
+      <div class="lumiel-narrative-box">
+        {{#each introParagraphs as |para|}}
+          <p>{{para}}</p>
+        {{/each}}
+      </div>
+      <div class="lumiel-center-actions">
+        <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-lg" data-action="startQuiz">
+          <i class="fa-solid fa-power-off"></i> {{localize "LUMIEL.Quiz.StartButton"}}
+        </button>
+      </div>
+    </section>
+  {{/if}}
+
+  {{!-- PHASE 2 : DERNIER SOUVENIR --}}
+  {{#if isMemory}}
+    <section class="lumiel-panel">
+      <div class="lumiel-question-head">
+        <h3><i class="fa-solid fa-brain"></i> {{localize "LUMIEL.Quiz.MemoryHeading"}}</h3>
+        <span class="lumiel-reward-hint"><i class="fa-solid fa-award"></i> {{localize "LUMIEL.Quiz.MemoryRewardHint"}}</span>
+      </div>
+      <p class="lumiel-prompt-text">{{localize "LUMIEL.Quiz.MemoryPrompt"}}</p>
+
+      <div class="lumiel-memory-grid">
+        {{#each memories as |mem|}}
+          <button type="button" class="lumiel-choice-card" data-action="selectMemory" data-memory-id="{{mem.id}}">
+            <div class="lumiel-choice-icon"><i class="{{mem.icon}}"></i></div>
+            <div class="lumiel-choice-body">
+              <div class="lumiel-choice-text">{{mem.label}}</div>
+              <div class="lumiel-choice-meta">Titre potentiel : « {{mem.title.name}} »</div>
+            </div>
+          </button>
+        {{/each}}
+      </div>
+
+      <div class="lumiel-quiz-nav">
+        <button type="button" class="lumiel-btn" data-action="previousStep">
+          <i class="fa-solid fa-arrow-left"></i> {{localize "LUMIEL.Quiz.BackButton"}}
+        </button>
+      </div>
+    </section>
+  {{/if}}
+
+  {{!-- PHASE 3 : QUESTIONS TROLL / OBVIOUS --}}
+  {{#if isQuestions}}
+    <section class="lumiel-panel">
+      {{#if lastQuip}}
+        <div class="lumiel-quip-banner">
+          <span class="lumiel-quip-kicker"><i class="fa-solid fa-comment-dots"></i> {{localize "LUMIEL.Quiz.SystemCommentLabel"}} :</span>
+          <span>« {{lastQuip}} »</span>
+        </div>
+      {{/if}}
+
+      <div class="lumiel-question-progress">
+        <span>{{questionCounterText}} — {{currentQuestion.title}}</span>
+        <span>{{questionProgressPercent}}%</span>
+      </div>
+      <div class="lumiel-progress-track is-quiz">
+        <div class="lumiel-progress-fill" style="width: {{questionProgressPercent}}%;"></div>
+      </div>
+
+      <p class="lumiel-prompt-text">{{currentQuestion.prompt}}</p>
+
+      <div class="lumiel-options-list">
+        {{#each currentQuestion.options as |opt|}}
+          <button type="button" class="lumiel-option-btn" data-action="answerQuestion" data-option-id="{{opt.id}}">
+            <span class="lumiel-option-bullet"><i class="fa-solid fa-chevron-right"></i></span>
+            <span class="lumiel-option-text">{{opt.text}}</span>
+          </button>
+        {{/each}}
+      </div>
+
+      <div class="lumiel-quiz-nav">
+        <button type="button" class="lumiel-btn" data-action="previousStep">
+          <i class="fa-solid fa-arrow-left"></i> {{localize "LUMIEL.Quiz.BackButton"}}
+        </button>
+      </div>
+    </section>
+  {{/if}}
+
+  {{!-- PHASE 4 : CALIBRATION D&D 5.5 (TOP 4 + TOUTES LES CLASSES INSTALLÉES) --}}
+  {{#if isCalibration}}
+    <section class="lumiel-panel">
+      {{#if lastQuip}}
+        <div class="lumiel-quip-banner">
+          <span class="lumiel-quip-kicker"><i class="fa-solid fa-comment-dots"></i> {{localize "LUMIEL.Quiz.SystemCommentLabel"}} :</span>
+          <span>« {{lastQuip}} »</span>
+        </div>
+      {{/if}}
+
+      <h3 class="lumiel-section-title"><i class="fa-solid fa-crosshairs"></i> {{localize "LUMIEL.Quiz.CalibrationHeading"}}</h3>
+      <p class="lumiel-prompt-text">{{calibrationSubtitle}}</p>
+
+      <div class="lumiel-kicker-row">{{localize "LUMIEL.Quiz.TopMatchesLabel"}}</div>
+      <div class="lumiel-candidates-grid">
+        {{#each topCandidates as |cls|}}
+          <div class="lumiel-candidate-card {{#if cls.isBest}}is-best{{/if}}">
+            <div class="lumiel-candidate-top">
+              <img src="{{cls.img}}" alt="{{cls.name}}" />
+              <div class="lumiel-candidate-meta">
+                <div class="lumiel-candidate-name">{{cls.name}}</div>
+                <div class="lumiel-candidate-tags">
+                  <span>{{cls.sourceLabel}}</span>
+                  <span>• {{cls.hd}}</span>
+                  <span>• {{cls.spellcastingLabel}}</span>
+                </div>
+              </div>
+              <div class="lumiel-compat-badge">
+                <strong>{{cls.matchPercent}}%</strong>
+                <small>{{localize "LUMIEL.Quiz.CompatScore"}}</small>
+              </div>
+            </div>
+            <p class="lumiel-candidate-quip">« {{cls.quip}} »</p>
+            <button type="button" class="lumiel-btn lumiel-btn-primary" data-action="pickCalibrationClass" data-class-uuid="{{cls.uuid}}">
+              <i class="fa-solid fa-arrow-right"></i> {{localize "LUMIEL.Quiz.SelectThisClass"}}
+            </button>
+          </div>
+        {{/each}}
+      </div>
+
+      <div class="lumiel-drawer-toggle-row">
+        <button type="button" class="lumiel-btn" data-action="toggleAllClasses">
+          <i class="fa-solid fa-books"></i> {{toggleClassesLabel}}
+        </button>
+      </div>
+
+      {{#if showAllClasses}}
+        <div class="lumiel-all-classes-drawer">
+          <input type="search"
+                 class="lumiel-input"
+                 data-lumiel-class-search
+                 placeholder="{{localize 'LUMIEL.Quiz.SearchClassesPlaceholder'}}" />
+          <div class="lumiel-catalog-scroll">
+            {{#each allCatalogClasses as |cls|}}
+              <div class="lumiel-catalog-row"
+                   data-lumiel-catalog-row
+                   data-search-text="{{cls.name}} {{cls.sourceLabel}} {{cls.identifier}}">
+                <img src="{{cls.img}}" alt="{{cls.name}}" />
+                <div class="lumiel-catalog-info">
+                  <strong>{{cls.name}}</strong>
+                  <small>{{cls.sourceLabel}} • {{cls.hd}} • {{cls.spellcastingLabel}} ({{cls.matchPercent}}%)</small>
+                </div>
+                <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="pickCalibrationClass" data-class-uuid="{{cls.uuid}}">
+                  {{localize "LUMIEL.Quiz.SelectThisClass"}}
+                </button>
+              </div>
+            {{/each}}
+          </div>
+        </div>
+      {{/if}}
+
+      <div class="lumiel-quiz-nav">
+        <button type="button" class="lumiel-btn" data-action="previousStep">
+          <i class="fa-solid fa-arrow-left"></i> {{localize "LUMIEL.Quiz.BackButton"}}
+        </button>
+      </div>
+    </section>
+  {{/if}}
+
+  {{!-- PHASE 5 : DUEL FINAL BINAIRE (CLASSE 5.5 VS CLASSE DÉBILE) --}}
+  {{#if isVerdict}}
+    <section class="lumiel-panel">
+      <h3 class="lumiel-section-title"><i class="fa-solid fa-scale-balanced"></i> {{localize "LUMIEL.Quiz.VerdictHeading"}}</h3>
+      <p class="lumiel-prompt-text">{{localize "LUMIEL.Quiz.VerdictWarning"}}</p>
+
+      <div class="lumiel-duel-grid">
+        {{!-- Carte 1 : Vraie classe D&D 5.5 --}}
+        <article class="lumiel-duel-card is-real">
+          <div class="lumiel-duel-tag"><i class="fa-solid fa-shield-halved"></i> {{localize "LUMIEL.Quiz.RealOptionTag"}}</div>
+          <div class="lumiel-duel-hero">
+            <img src="{{chosenRealClass.img}}" alt="{{chosenRealClass.name}}" />
+            <div>
+              <h4>{{chosenRealClass.name}}</h4>
+              <div class="lumiel-duel-sub">{{chosenRealClass.matchPercent}}% de compatibilité</div>
+            </div>
+          </div>
+          <ul class="lumiel-duel-specs">
+            <li><strong>{{localize "LUMIEL.Quiz.SourceLabel"}} :</strong> {{chosenRealClass.sourceLabel}}</li>
+            <li><strong>{{localize "LUMIEL.Quiz.HitDieLabel"}} :</strong> {{chosenRealClass.hd}}</li>
+            <li><strong>Magie :</strong> {{chosenRealClass.spellcastingLabel}}</li>
+          </ul>
+          <p class="lumiel-duel-quip">« {{chosenRealClass.quip}} »</p>
+          <button type="button"
+                  class="lumiel-btn lumiel-btn-primary lumiel-btn-lg"
+                  data-action="confirmRealClass"
+                  {{#if isSubmitting}}disabled{{/if}}>
+            <i class="fa-solid fa-check"></i> {{localize "LUMIEL.Quiz.ChooseRealButton"}}
+          </button>
+        </article>
+
+        {{!-- Carte 2 : Vraie Classe Débile jouable --}}
+        <article class="lumiel-duel-card is-troll">
+          <div class="lumiel-duel-tag"><i class="fa-solid fa-triangle-exclamation"></i> {{localize "LUMIEL.Quiz.TrollOptionTag"}}</div>
+          <div class="lumiel-duel-hero">
+            <img src="{{offeredTrollClass.img}}" alt="{{offeredTrollClass.name}}" />
+            <div>
+              <h4>{{offeredTrollClass.name}}</h4>
+              <div class="lumiel-duel-sub">{{offeredTrollClass.tagline}}</div>
+            </div>
+          </div>
+          <p class="lumiel-duel-desc">{{offeredTrollClass.description}}</p>
+          {{#if offeredTrollClass.matchReason}}
+            <div class="lumiel-troll-reason">
+              <strong>{{localize "LUMIEL.Quiz.TrollReasonLabel"}} :</strong> {{offeredTrollClass.matchReason}}
+            </div>
+          {{/if}}
+          <ul class="lumiel-duel-specs">
+            <li><strong>{{localize "LUMIEL.Quiz.HitDieLabel"}} :</strong> {{offeredTrollClass.hd}} ({{localize "LUMIEL.Quiz.TrollProgressionTag"}})</li>
+            <li class="is-bonus"><strong>{{localize "LUMIEL.Quiz.BonusLabel"}} :</strong> {{offeredTrollClass.bonusText}}</li>
+            <li class="is-malus"><strong>{{localize "LUMIEL.Quiz.MalusLabel"}} :</strong> {{offeredTrollClass.malusText}}</li>
+            <li><strong>{{localize "LUMIEL.Quiz.SpecialPowerLabel"}} :</strong> {{offeredTrollClass.powerName}} — {{offeredTrollClass.powerDescription}}</li>
+            <li><strong>{{localize "LUMIEL.Quiz.AssociatedTitleLabel"}} :</strong> {{#if offeredTrollClass.title.img}}<img src="{{offeredTrollClass.title.img}}" alt="" class="lumiel-title-mini-icon" /> {{/if}}« {{offeredTrollClass.title.name}} »{{#if offeredTrollClass.title.bonusLabel}} ({{offeredTrollClass.title.bonusLabel}}){{/if}}</li>
+          </ul>
+          <button type="button"
+                  class="lumiel-btn lumiel-btn-danger lumiel-btn-lg"
+                  data-action="confirmTrollClass"
+                  {{#if isSubmitting}}disabled{{/if}}>
+            <i class="fa-solid fa-skull"></i> {{localize "LUMIEL.Quiz.ChooseTrollButton"}}
+          </button>
+        </article>
+      </div>
+
+      <div class="lumiel-quiz-nav">
+        <button type="button" class="lumiel-btn" data-action="previousStep" {{#if isSubmitting}}disabled{{/if}}>
+          <i class="fa-solid fa-arrow-left"></i> {{localize "LUMIEL.Quiz.BackButton"}}
+        </button>
+      </div>
+    </section>
+  {{/if}}
+
+  {{!-- PHASE 6 : SCELLAGE FINAL --}}
+  {{#if isComplete}}
+    <section class="lumiel-panel lumiel-complete-panel {{#if completionResult.isTroll}}is-troll{{/if}}">
+      <div class="lumiel-complete-emblem">
+        <i class="fa-solid {{#if completionResult.isTroll}}fa-triangle-exclamation{{else}}fa-circle-check{{/if}}"></i>
+      </div>
+      <h2 class="lumiel-complete-title">{{localize "LUMIEL.Quiz.CompleteHeading"}}</h2>
+      <p class="lumiel-complete-sub">{{completionResult.subtitle}}</p>
+      <div class="lumiel-complete-summary">
+        <div><strong>Classe :</strong> {{completionResult.className}}</div>
+        <div><strong>Titre actif :</strong> « {{completionResult.titleUnlocked}} »</div>
+      </div>
+      <div class="lumiel-center-actions">
+        <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-lg" data-action="openStatusAfterQuiz">
+          <i class="fa-solid fa-microchip"></i> {{localize "LUMIEL.Quiz.OpenStatusButton"}}
+        </button>
+        <button type="button" class="lumiel-btn" data-action="closeQuiz">
+          {{localize "LUMIEL.Quiz.CloseButton"}}
+        </button>
+      </div>
+    </section>
+  {{/if}}
+</div>

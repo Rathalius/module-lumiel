@@ -1,0 +1,64 @@
+name: Release Module Lumiel
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build module.json and module.zip
+        id: build
+        run: |
+          set -euo pipefail
+          RAW_VERSION="$(jq -r '.version' module.json)"
+          VERSION="${RAW_VERSION#v}"
+          TAG="v${VERSION}"
+          REPO_URL="https://github.com/${GITHUB_REPOSITORY}"
+          MANIFEST_URL="${REPO_URL}/releases/latest/download/module.json"
+          DOWNLOAD_URL="${REPO_URL}/releases/download/${TAG}/module.zip"
+
+          mkdir -p dist
+
+          jq \
+            --arg version "$VERSION" \
+            --arg url "$REPO_URL" \
+            --arg manifest "$MANIFEST_URL" \
+            --arg download "$DOWNLOAD_URL" \
+            '.version = $version | .url = $url | .manifest = $manifest | .download = $download' \
+            module.json > dist/module.json
+
+          for item in scripts styles templates lang README.md LICENSE; do
+            if [ -e "$item" ]; then
+              cp -r "$item" dist/
+            fi
+          done
+
+          (cd dist && zip -r ../module.zip *)
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/module.json module.zip --clobber
+          else
+            gh release create "$TAG" dist/module.json module.zip \
+              --target "$GITHUB_SHA" \
+              --title "$TAG" \
+              --generate-notes \
+              --latest
+          fi

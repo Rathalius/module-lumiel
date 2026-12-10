@@ -1,0 +1,103 @@
+<div class="lumiel-hud-shell lumiel-composer-shell" style="--lumiel-composer-accent: {{currentStyle.color}};">
+  <div class="lumiel-scanlines" aria-hidden="true"></div>
+
+  <header class="lumiel-sys-strip">
+    <span class="lumiel-sys-tag"><i class="fa-solid fa-tower-broadcast"></i> {{localize "LUMIEL.SystemMessage.ComposerTag"}}</span>
+  </header>
+
+  <section class="lumiel-panel lumiel-composer-panel">
+    <div class="lumiel-form-field">
+      <label for="lumiel-msg-target"><i class="fa-solid fa-bullseye"></i> {{localize "LUMIEL.SystemMessage.RecipientLabel"}}</label>
+      <select id="lumiel-msg-target" name="msgTarget" class="lumiel-select">
+        <option value="all" {{#if isAllSelected}}selected{{/if}}>
+          {{localize "LUMIEL.SystemMessage.AllPlayersOption" count=onlineCount}}
+        </option>
+        {{#each recipientOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+
+    <div class="lumiel-form-field">
+      <label><i class="fa-solid fa-palette"></i> {{localize "LUMIEL.SystemMessage.StyleLabel"}}</label>
+      <div class="lumiel-style-picker" role="group" aria-label="{{localize 'LUMIEL.SystemMessage.StyleLabel'}}">
+        {{#each styles as |st|}}
+          <button type="button"
+                  class="lumiel-style-pill {{#if st.isSelected}}is-active{{/if}}"
+                  data-action="selectStyle"
+                  data-style-id="{{st.id}}"
+                  aria-pressed="{{#if st.isSelected}}true{{else}}false{{/if}}"
+                  style="--lumiel-pill-color: {{st.color}}; --lumiel-pill-glow: {{st.glow}};">
+            <i class="{{st.icon}}"></i>
+            <span>{{st.label}}</span>
+          </button>
+        {{/each}}
+      </div>
+    </div>
+
+    <div class="lumiel-form-grid">
+      <div class="lumiel-form-field">
+        <label for="lumiel-msg-title">{{localize "LUMIEL.SystemMessage.TitleLabel"}}</label>
+        <input id="lumiel-msg-title"
+               type="text"
+               name="msgTitle"
+               class="lumiel-input"
+               placeholder="{{currentStyle.defaultTitle}}" />
+      </div>
+
+      <div class="lumiel-form-field">
+        <label for="lumiel-msg-header">{{localize "LUMIEL.SystemMessage.HeaderLabel"}}</label>
+        <input id="lumiel-msg-header"
+               type="text"
+               name="msgHeader"
+               class="lumiel-input"
+               placeholder="{{currentStyle.defaultHeader}}" />
+      </div>
+    </div>
+
+    <div class="lumiel-form-field">
+      <label for="lumiel-msg-body">
+        {{localize "LUMIEL.SystemMessage.BodyLabel"}}
+        <small class="lumiel-field-hint">{{localize "LUMIEL.SystemMessage.CtrlEnterHint"}}</small>
+      </label>
+      <textarea id="lumiel-msg-body"
+                name="msgBody"
+                class="lumiel-textarea"
+                rows="5"
+                placeholder="{{localize 'LUMIEL.SystemMessage.BodyPlaceholder'}}"></textarea>
+    </div>
+
+    <div class="lumiel-form-field">
+      <label for="lumiel-msg-footer">{{localize "LUMIEL.SystemMessage.FooterLabel"}}</label>
+      <input id="lumiel-msg-footer"
+             type="text"
+             name="msgFooter"
+             class="lumiel-input"
+             placeholder="{{localize 'LUMIEL.SystemMessage.FooterPlaceholder'}}" />
+    </div>
+
+    <div class="lumiel-composer-options">
+      <label class="lumiel-checkbox-label">
+        <input type="checkbox" name="playSound" checked />
+        <span>{{localize "LUMIEL.SystemMessage.PlaySoundLabel"}}</span>
+      </label>
+      <label class="lumiel-checkbox-label">
+        <input type="checkbox" name="showSelfPreview" checked />
+        <span>{{localize "LUMIEL.SystemMessage.SelfPreviewLabel"}}</span>
+      </label>
+      <label class="lumiel-checkbox-label">
+        <input type="checkbox" name="postToChat" />
+        <span>{{localize "LUMIEL.SystemMessage.PostToChatLabel"}}</span>
+      </label>
+    </div>
+  </section>
+
+  <footer class="lumiel-composer-actions">
+    <button type="button" class="lumiel-btn" data-action="closeComposer">
+      <i class="fa-solid fa-xmark"></i> {{localize "LUMIEL.SystemMessage.CancelButton"}}
+    </button>
+    <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-lg" data-action="sendMessage">
+      <i class="fa-solid fa-paper-plane"></i> {{localize "LUMIEL.SystemMessage.SendButton"}}
+    </button>
+  </footer>
+</div>
