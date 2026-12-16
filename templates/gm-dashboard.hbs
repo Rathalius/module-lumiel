@@ -35,6 +35,14 @@
             aria-selected="{{isQuizzesTab}}">
       <i class="fa-solid fa-diagram-project"></i> {{tabQuizzesLabel}}
     </button>
+    <button type="button"
+            class="lumiel-tab-btn {{#if isInvestigationsTab}}is-active{{/if}}"
+            data-action="switchTab"
+            data-tab="investigations"
+            role="tab"
+            aria-selected="{{isInvestigationsTab}}">
+      <i class="fa-solid fa-magnifying-glass-chart"></i> {{tabInvestigationsLabel}}
+    </button>
   </nav>
 
   {{!-- ONGLET 1 : JOUEURS, RANGS & TITRES --}}
@@ -328,6 +336,70 @@
         </div>
       {{else}}
         <p class="lumiel-muted">{{localize "LUMIEL.GmDashboard.NoCustomQuizzes"}}</p>
+      {{/if}}
+    </section>
+  {{/if}}
+
+  {{!-- ONGLET 5 : ENQUÊTES & CARTES MENTALES --}}
+  {{#if isInvestigationsTab}}
+    <section class="lumiel-panel">
+      <div class="lumiel-gm-toolbar">
+        <div>
+          <h3 class="lumiel-section-title"><i class="fa-solid fa-magnifying-glass-chart"></i> {{localize "LUMIEL.GmDashboard.InvestigationsHeading"}}</h3>
+          <p class="lumiel-muted">{{localize "LUMIEL.GmDashboard.InvestigationsHint"}}</p>
+        </div>
+        <div class="lumiel-toolbar-actions">
+          <button type="button" class="lumiel-btn" data-action="openInvestigation">
+            <i class="fa-solid fa-diagram-project"></i> {{localize "LUMIEL.GmDashboard.OpenInvestigationBoard"}}
+          </button>
+          <button type="button" class="lumiel-btn lumiel-btn-primary" data-action="createInvestigation">
+            <i class="fa-solid fa-plus"></i> {{localize "LUMIEL.GmDashboard.CreateInvestigation"}}
+          </button>
+        </div>
+      </div>
+
+      {{#if investigations.length}}
+        <div class="lumiel-custom-quizzes-list">
+          {{#each investigations as |inv|}}
+            <article class="lumiel-cq-card">
+              <div class="lumiel-cq-card-top">
+                <div>
+                  <strong class="lumiel-cq-title">
+                    {{#if inv.code}}[{{inv.code}}] {{/if}}{{inv.title}}
+                  </strong>
+                  <div class="lumiel-cq-meta">
+                    <span><i class="fa-solid fa-fingerprint"></i> {{inv.cluesCount}} indice(s) ({{inv.revealedCount}} dévoilé(s))</span>
+                    <span>•</span>
+                    <span><i class="fa-solid fa-diagram-project"></i> {{inv.playerNodesCount}} carte(s) joueurs</span>
+                    <span>•</span>
+                    <span><i class="fa-solid fa-user-secret"></i> {{inv.gmConclusionsCount}} conclusion(s) MJ</span>
+                  </div>
+                </div>
+
+                <div class="lumiel-gm-quick-btns">
+                  <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="openInvestigation" data-investigation-id="{{inv.id}}">
+                    <i class="fa-solid fa-folder-open"></i> {{localize "LUMIEL.GmDashboard.OpenInvestigation"}}
+                  </button>
+                  <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="pushInvestigationAll" data-investigation-id="{{inv.id}}">
+                    <i class="fa-solid fa-paper-plane"></i> {{localize "LUMIEL.GmDashboard.PushInvestigationAll"}}
+                  </button>
+                  <button type="button"
+                          class="lumiel-btn lumiel-btn-sm {{#if inv.visibleToPlayers}}lumiel-btn-success{{/if}}"
+                          data-action="toggleInvestigationVisibility"
+                          data-investigation-id="{{inv.id}}">
+                    <i class="fa-solid {{#if inv.visibleToPlayers}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
+                    {{#if inv.visibleToPlayers}}{{localize "LUMIEL.Investigation.VisibleTag"}}{{else}}{{localize "LUMIEL.Investigation.HiddenTag"}}{{/if}}
+                  </button>
+                  <button type="button" class="lumiel-btn lumiel-btn-danger lumiel-btn-sm" data-action="deleteInvestigation" data-investigation-id="{{inv.id}}" title="{{localize 'LUMIEL.GmDashboard.DeleteInvestigation'}}">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </div>
+              </div>
+            </article>
+          {{/each}}
+        </div>
+      {{else}}
+        <p class="lumiel-muted">{{localize "LUMIEL.GmDashboard.NoInvestigations"}}</p>
       {{/if}}
     </section>
   {{/if}}

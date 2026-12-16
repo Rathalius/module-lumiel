@@ -36,6 +36,10 @@
       "OpenMessageHistory": {
         "Name": "Ouvrir l'Historique / Demandes Système",
         "Hint": "Affiche vos transmissions du Système passées et permet d'envoyer une demande privée à l'Administrateur."
+      },
+      "OpenInvestigationBoard": {
+        "Name": "Ouvrir la Carte Mentale d'Enquête",
+        "Hint": "Ouvre le tableau d'enquête collaboratif (indices, résumés et déductions) inspiré de Silver Palace."
       }
     },
     "Controls": {
@@ -44,6 +48,7 @@
       "HeaderMessage": "Message Système (MJ)",
       "SceneStatus": "Fenêtre de Statut Isekai",
       "SceneInbox": "Transmissions Système / Contacter l'Admin",
+      "SceneInvestigation": "Carte Mentale d'Enquête",
       "SceneGm": "Console Système Lumiel (MJ)",
       "SceneMessage": "Envoyer un Message Système (MJ)"
     },
@@ -87,7 +92,12 @@
       "CustomQuizSentToAll": "QCM « {quiz} » diffusé à {count} joueur(s) connecté(s).",
       "CustomQuizSentToPlayer": "QCM « {quiz} » transmis à {player} pour {actor}.",
       "CustomQuizOpenedLocalReal": "Aucun joueur connecté pour {actor} : ouverture locale en mode RÉEL (« {quiz} »).",
-      "CustomQuizReset": "Les attributions exclusives du QCM « {quiz} » ont été réinitialisées."
+      "CustomQuizReset": "Les attributions exclusives du QCM « {quiz} » ont été réinitialisées.",
+      "InvestigationNotFound": "Dossier d'enquête introuvable.",
+      "InvestigationPushedToAll": "Carte Mentale « {title} » projetée chez {count} joueur(s) connecté(s).",
+      "InvestigationClueAlreadyPlaced": "Cette carte d'indice est déjà présente sur le tableau.",
+      "InvestigationSubmittedSelf": "Votre hypothèse a été transmise à l'Administrateur (MJ) !",
+      "InvestigationConclusionSubmitted": "{player} soumet une conclusion : « {title} »."
     },
     "StatusWindow": {
       "Title": "SYSTÈME // FENÊTRE DE STATUT",
@@ -128,6 +138,7 @@
       "ApplyRankButton": "Appliquer Rang",
       "OpenSheetButton": "Fiche 5.5",
       "OpenInboxButton": "Transmissions / Admin",
+      "OpenInvestigationButton": "Carte Mentale",
       "OpenQuizButton": "Lancer QCM",
       "OpenMessageButton": "Message Système",
       "OpenGmConsoleButton": "Console MJ"
@@ -188,6 +199,7 @@
       "TabClasses": "Classes Détectées ({count})",
       "TabConfig": "Entrepôt & Aperçu",
       "TabQuizzes": "QCM Perso ({count})",
+      "TabInvestigations": "Enquêtes ({count})",
       "FilterAssignedOnly": "Afficher uniquement les PJ liés à un joueur",
       "SendAllQuiz": "Envoyer le QCM à tous les joueurs connectés",
       "SendAllMessage": "Message Système",
@@ -256,7 +268,17 @@
       "ConfirmResetQuizTitle": "Réinitialiser les attributions du QCM ?",
       "ConfirmResetQuizBody": "Voulez-vous vraiment libérer toutes les résultantes attribuées pour « {quiz} » ? Les droits déjà accordés sur les journaux/fiches ne sont pas retirés automatiquement.",
       "ConfirmDeleteQuizTitle": "Supprimer ce QCM ?",
-      "ConfirmDeleteQuizBody": "Voulez-vous vraiment supprimer définitivement le QCM « {quiz} » ?"
+      "ConfirmDeleteQuizBody": "Voulez-vous vraiment supprimer définitivement le QCM « {quiz} » ?",
+      "InvestigationsHeading": "Enquêtes & Cartes Mentales (Silver Palace)",
+      "InvestigationsHint": "Préparez vos indices et votre cheminement secret A → B côté MJ, puis laissez vos joueurs assembler résumés, indices et conclusions de gauche à droite.",
+      "OpenInvestigationBoard": "Ouvrir la Carte Mentale",
+      "CreateInvestigation": "Nouvelle Enquête",
+      "OpenInvestigation": "Ouvrir",
+      "PushInvestigationAll": "Projeter aux joueurs",
+      "DeleteInvestigation": "Supprimer",
+      "NoInvestigations": "Aucune enquête créée pour le moment. Cliquez sur « Nouvelle Enquête » pour commencer.",
+      "ConfirmDeleteInvestigationTitle": "Supprimer ce dossier d'enquête ?",
+      "ConfirmDeleteInvestigationBody": "Voulez-vous vraiment supprimer définitivement l'enquête « {title} » et tous ses tableaux ?"
     },
     "Alerts": {
       "RankHeader": "PROMOTION // RANG SYSTÈME",
@@ -379,6 +401,67 @@
       "CloseButton": "Fermer",
       "PreviewButton": "Aperçu MJ",
       "SaveButton": "Enregistrer"
+    },
+    "Investigation": {
+      "WindowTitle": "SYSTÈME // CARTE MENTALE D'ENQUÊTE",
+      "SelectInvestigation": "Choisir un dossier d'enquête",
+      "NoInvestigationsShort": "Aucune enquête active",
+      "NewCaseButton": "Nouvelle Enquête",
+      "EditCaseButton": "Modifier l'enquête",
+      "ToggleVisibilityHint": "Basculer la visibilité pour les joueurs",
+      "VisibleTag": "Visible",
+      "HiddenTag": "Cachée",
+      "PushAllButton": "Projeter aux joueurs",
+      "PlayerBoardTab": "Tableau Joueurs",
+      "GmBoardTab": "Cheminement MJ (Secret)",
+      "ToggleDrawerButton": "Afficher / Masquer les Conclusions MJ",
+      "GmConclusionsHeading": "Conclusions MJ",
+      "GmSecretBanner": "MODE SECRET MJ — CHEMINEMENT A → B INVISIBLE POUR LES JOUEURS",
+      "CluesTrayHeading": "Cartes d'Indices",
+      "AddClueButton": "Créer Indice",
+      "ClueDropHint": "MJ : glissez un Acteur, Objet ou Journal ici pour créer un indice",
+      "PlaceOnBoardHint": "Placer sur le tableau",
+      "PlacedShort": "Placé",
+      "PlaceShort": "Placer",
+      "OpenDocHint": "Ouvrir le document Foundry lié",
+      "HideClueHint": "Masquer aux joueurs",
+      "RevealClueHint": "Dévoiler aux joueurs",
+      "EditClueHint": "Modifier l'indice",
+      "DeleteClueHint": "Supprimer l'indice",
+      "EmptyClues": "Aucun indice disponible dans cette catégorie.",
+      "AddSummaryButton": "Résumé",
+      "AddNoteButton": "Note / Indice",
+      "AddQuestionButton": "Doute / Piste",
+      "AddConclusionButton": "Conclusion",
+      "AutoLayoutHint": "Réorganiser automatiquement les cartes de gauche à droite",
+      "AutoLayoutButton": "Réorganiser (G → D)",
+      "ResetViewHint": "Recentrer la vue (100%)",
+      "LinkingBanner": "Mode liaison actif : cliquez sur une carte cible pour tirer le fil (Échap pour annuler).",
+      "CancelLinkingButton": "Annuler",
+      "ZoneSummary": "RÉSUMÉS & FAITS",
+      "ZoneClues": "INDICES & PISTES",
+      "ZoneConclusions": "HYPOTHÈSES & CONCLUSIONS",
+      "EditEdgeHint": "Modifier ou supprimer le fil",
+      "PortInHint": "Entrée (gauche)",
+      "PortOutHint": "Glissez vers une autre carte pour relier",
+      "LinkFromNodeHint": "Relier vers une autre carte",
+      "EditNodeHint": "Éditer la carte",
+      "DeleteNodeHint": "Retirer du tableau",
+      "OpenDocShort": "Document",
+      "SubmitToGmButton": "Soumettre au MJ",
+      "ValidateButton": "Statuer",
+      "UnrevealButton": "Masquer",
+      "RevealButton": "Dévoiler",
+      "EmptyGmBoardHint": "Tracez votre cheminement secret A → B : glissez des indices depuis la gauche, ajoutez des étapes ou des conclusions secrètes.",
+      "EmptyPlayerBoardHint": "Le tableau est prêt. Glissez vos indices depuis la gauche, ajoutez des résumés puis reliez vos pistes de gauche à droite vers vos conclusions.",
+      "GmConcordanceHint": "Suivi en direct : le module détecte les indices posés/reliés correspondant à vos conclusions, avec interprétation libre.",
+      "GmSecretNoteLabel": "Notes secrètes de l'affaire",
+      "HotMatchNotice": "Les joueurs approchent de cette déduction !",
+      "NoGmConclusionsYet": "Passez sur l'onglet « Cheminement MJ (Secret) » pour ajouter une ou plusieurs conclusions officielles.",
+      "PlayerHypothesesHeading": "Hypothèses écrites par les joueurs",
+      "NoInvestigationHeading": "Aucune enquête ouverte pour le moment",
+      "NoInvestigationGmBody": "Créez votre premier dossier d'enquête pour préparer vos indices et votre carte mentale secrète.",
+      "NoInvestigationPlayerBody": "Votre Administrateur (MJ) n'a pas encore partagé de dossier d'enquête avec vous."
     }
   }
 }

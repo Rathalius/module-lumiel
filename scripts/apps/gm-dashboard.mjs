@@ -43,10 +43,16 @@ import {
   pushCustomQuizToActor,
   pushCustomQuizToAllPlayers
 } from "../custom-quizzes.mjs";
+import {
+  getInvestigations,
+  mutateInvestigation,
+  pushInvestigationToAllPlayers
+} from "../investigations.mjs";
 import { StatusWindowApp } from "./status-window.mjs";
 import { SystemMessageComposerApp } from "./system-message-composer.mjs";
 import { MessageHistoryApp } from "./message-history.mjs";
 import { CustomQuizEditorApp } from "./custom-quiz-editor.mjs";
+import { InvestigationBoardApp } from "./investigation-board.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
@@ -102,7 +108,12 @@ export class GmDashboardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       sendCustomQuizOne: GmDashboardApp.#onSendCustomQuizOne,
       previewCustomQuiz: GmDashboardApp.#onPreviewCustomQuiz,
       resetCustomQuiz: GmDashboardApp.#onResetCustomQuiz,
-      deleteCustomQuiz: GmDashboardApp.#onDeleteCustomQuiz
+      deleteCustomQuiz: GmDashboardApp.#onDeleteCustomQuiz,
+      createInvestigation: GmDashboardApp.#onCreateInvestigation,
+      openInvestigation: GmDashboardApp.#onOpenInvestigation,
+      pushInvestigationAll: GmDashboardApp.#onPushInvestigationAll,
+      toggleInvestigationVisibility: GmDashboardApp.#onToggleInvestigationVisibility,
+      deleteInvestigation: GmDashboardApp.#onDeleteInvestigation
     }
   };
 
@@ -254,12 +265,28 @@ export class GmDashboardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       };
     });
 
+    const investigations = getInvestigations().map((inv) => {
+      const clues = inv.clues ?? [];
+      const gmConclusions = (inv.gmBoard?.nodes ?? []).filter((n) => n.kind === "conclusion");
+      return {
+        id: inv.id,
+        title: inv.title,
+        code: inv.code || "",
+        visibleToPlayers: Boolean(inv.visibleToPlayers),
+        cluesCount: clues.length,
+        revealedCount: clues.filter((c) => c.revealed).length,
+        playerNodesCount: inv.playerBoard?.nodes?.length ?? 0,
+        gmConclusionsCount: gmConclusions.length
+      };
+    });
+
     return {
       activeTab: this.activeTab,
       isPlayersTab: this.activeTab === "players",
       isClassesTab: this.activeTab === "classes",
       isConfigTab: this.activeTab === "config",
       isQuizzesTab: this.activeTab === "quizzes",
+      isInvestigationsTab: this.activeTab === "investigations",
       onlyAssignedCharacters: this.onlyAssignedCharacters,
       actorRows,
       allCharacters: characters.map((a) => ({ id: a.id, name: a.name })),
@@ -268,6 +295,9 @@ export class GmDashboardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }),
       tabQuizzesLabel: game.i18n.format("LUMIEL.GmDashboard.TabQuizzes", {
         count: customQuizzes.length
+      }),
+      tabInvestigationsLabel: game.i18n.format("LUMIEL.GmDashboard.TabInvestigations", {
+        count: investigations.length
       }),
       classCatalogHeading: game.i18n.format("LUMIEL.GmDashboard.ClassCatalogHeading", {
         activeCount,
@@ -283,7 +313,8 @@ export class GmDashboardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       trollCatalogHeading: game.i18n.format("LUMIEL.GmDashboard.TrollCatalogHeading", {
         count: TROLL_CLASSES.length
       }),
-      customQuizzes
+      customQuizzes,
+      investigations
     };
   }
 
@@ -295,7 +326,10 @@ export class GmDashboardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#hookEntries.push({ hookName, id });
     }
     const settingId = Hooks.on("updateSetting", (setting) => {
-      if (setting?.key === `${MODULE_ID}.customQuizzes`) {
+      if (
+        setting?.key === `${MODULE_ID}.customQuizzes` ||
+        setting?.key === `${MODULE_ID}.investigations`
+      ) {
         this.#debouncedRender?.();
       }
     });
@@ -825,6 +859,104 @@ export class GmDashboardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!confirmed) return;
 
     await deleteCustomQuiz(quizId);
+    this.render({ force: false });
+  }
+
+  static async #onCreateInvestigation() {
+    const content = `
+      <div class="lumiel-dialog-box">
+        <div class="form-group">
+          <label>Titre de l'enquête</label>
+          <input type="text" name="title" placeholder="Ex : L'Incendie des Docks Éthériques" />
+        </div>
+        <div class="form-group">
+          <label>Code dossier</label>
+          <input type="text" name="code" value="DOSSIER-${Math.floor(10 + Math.random() * 89)}" />
+        </div>
+        <div class="form-group">
+          <label>Accroche initiale pour les joueurs</label>
+          <textarea name="summary" rows="3" placeholder="Contexte visible par les joueurs…"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="lumiel-checkbox-label">
+            <input type="checkbox" name="visibleToPlayers" checked />
+            <span>Dossier visible aux joueurs</span>
+          </label>
+        </div>
+      </div>
+    `;
+
+    const result = await DialogV2.wait({
+      window: { title: "Nouveau dossier d'enquête" },
+      position: { width: 480 },
+      content,
+      buttons: [
+        {
+          action: "create",
+          label: "Créer & Ouvrir",
+          icon: "fa-solid fa-plus",
+          default: true,
+          callback: (ev, btn) => {
+            const el = btn.form.elements;
+            return {
+              title: el.title.value,
+              code: el.code.value,
+              summary: el.summary.value,
+              visibleToPlayers: el.visibleToPlayers.checked
+            };
+          }
+        },
+        { action: "cancel", label: "Annuler", callback: () => null }
+      ],
+      close: () => null
+    });
+
+    if (!result) return;
+    const res = await mutateInvestigation("createInvestigation", result);
+    this.render({ force: false });
+    if (res?.investigation?.id) {
+      InvestigationBoardApp.open(res.investigation.id, { boardMode: "gm" });
+    }
+  }
+
+  static async #onOpenInvestigation(event, target) {
+    const invId = target.dataset.investigationId || null;
+    InvestigationBoardApp.open(invId);
+  }
+
+  static async #onPushInvestigationAll(event, target) {
+    const invId = target.dataset.investigationId;
+    if (!invId) return;
+    await pushInvestigationToAllPlayers(invId);
+  }
+
+  static async #onToggleInvestigationVisibility(event, target) {
+    const invId = target.dataset.investigationId;
+    const inv = getInvestigations().find((i) => i.id === invId);
+    if (!inv) return;
+    await mutateInvestigation("updateInvestigationMeta", {
+      investigationId: invId,
+      visibleToPlayers: !inv.visibleToPlayers
+    });
+    this.render({ force: false });
+  }
+
+  static async #onDeleteInvestigation(event, target) {
+    const invId = target.dataset.investigationId;
+    const inv = getInvestigations().find((i) => i.id === invId);
+    if (!inv) return;
+
+    const confirmed = await DialogV2.confirm({
+      window: { title: game.i18n.localize("LUMIEL.GmDashboard.ConfirmDeleteInvestigationTitle") },
+      content: game.i18n.format("LUMIEL.GmDashboard.ConfirmDeleteInvestigationBody", {
+        title: foundry.utils.escapeHTML(inv.title)
+      }),
+      yes: { label: "Supprimer", icon: "fa-solid fa-trash", callback: () => true },
+      no: { label: "Annuler", callback: () => false }
+    });
+    if (!confirmed) return;
+
+    await mutateInvestigation("deleteInvestigation", { investigationId: invId });
     this.render({ force: false });
   }
 }

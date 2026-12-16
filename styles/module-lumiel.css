@@ -2536,6 +2536,871 @@
     font-weight: 700;
   }
 
+  /* ========================================================================
+     9. CARTE MENTALE & TABLEAU D'ENQUÊTE (« SILVER PALACE »)
+     ======================================================================== */
+  .module-lumiel.lumiel-investigation-app .window-content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .lumiel-investigation-shell {
+    flex: 1;
+    min-height: 0;
+    padding: 0.65rem 0.85rem 0.8rem;
+    gap: 0.55rem;
+    overflow: hidden;
+  }
+
+  .lumiel-investigation-shell.is-gm-secret-mode .lumiel-board-viewport {
+    border-color: rgba(168, 85, 247, 0.72);
+    background-image:
+      linear-gradient(rgba(168, 85, 247, 0.08) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(168, 85, 247, 0.08) 1px, transparent 1px),
+      radial-gradient(circle at 20% 20%, rgba(168, 85, 247, 0.14), transparent 55%),
+      linear-gradient(180deg, rgba(16, 8, 34, 0.94), rgba(8, 6, 22, 0.97));
+  }
+
+  .lumiel-inv-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    padding: 0.45rem 0.65rem;
+    background: var(--lumiel-bg-panel);
+    border: 1px solid var(--lumiel-border);
+    border-radius: 6px;
+  }
+
+  .lumiel-inv-topbar-left,
+  .lumiel-inv-mode-switch {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .lumiel-inv-picker {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--lumiel-cyan);
+  }
+
+  .lumiel-inv-select {
+    min-width: 240px;
+    max-width: 340px;
+  }
+
+  .lumiel-btn.lumiel-btn-success {
+    border-color: rgba(52, 211, 153, 0.7);
+    background: rgba(16, 185, 129, 0.18);
+    color: #a7f3d0;
+  }
+
+  .lumiel-tab-btn.is-gm-tab.is-active {
+    border-color: rgba(168, 85, 247, 0.9);
+    background: rgba(168, 85, 247, 0.24);
+    color: #f3e8ff;
+    box-shadow: 0 0 12px rgba(168, 85, 247, 0.35);
+  }
+
+  .lumiel-btn.is-active-drawer {
+    border-color: var(--lumiel-cyan);
+    background: rgba(0, 229, 255, 0.18);
+  }
+
+  .lumiel-gm-secret-banner,
+  .lumiel-inv-summary-strip,
+  .lumiel-linking-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.36rem 0.7rem;
+    border-radius: 5px;
+    font-size: 0.78rem;
+  }
+
+  .lumiel-gm-secret-banner {
+    background: linear-gradient(90deg, rgba(88, 28, 135, 0.55), rgba(146, 64, 14, 0.4));
+    border: 1px solid rgba(168, 85, 247, 0.75);
+    color: #f5d0fe;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+
+  .lumiel-inv-summary-strip {
+    background: rgba(7, 19, 43, 0.78);
+    border: 1px solid rgba(0, 229, 255, 0.24);
+    color: #cfe9ff;
+  }
+
+  .lumiel-inv-code-pill {
+    padding: 0.12rem 0.45rem;
+    border-radius: 4px;
+    background: rgba(0, 229, 255, 0.16);
+    border: 1px solid var(--lumiel-cyan);
+    color: var(--lumiel-cyan);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    flex-shrink: 0;
+  }
+
+  .lumiel-linking-banner {
+    justify-content: space-between;
+    background: rgba(0, 229, 255, 0.16);
+    border: 1px solid var(--lumiel-cyan);
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  .lumiel-inv-workspace {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 0.65rem;
+  }
+
+  .lumiel-inv-drawer {
+    background: var(--lumiel-bg-panel);
+    border: 1px solid var(--lumiel-border);
+    border-radius: 6px;
+    padding: 0.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.48rem;
+    min-height: 0;
+  }
+
+  .lumiel-inv-clues-drawer {
+    width: 270px;
+    flex-shrink: 0;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .lumiel-inv-clues-drawer.is-dragover {
+    border-color: #fbbf24;
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.35);
+  }
+
+  .lumiel-inv-gm-drawer {
+    width: 285px;
+    flex-shrink: 0;
+    border-color: rgba(168, 85, 247, 0.45);
+  }
+
+  .lumiel-inv-drawer-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .lumiel-inv-drawer-head h4 {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--lumiel-cyan);
+    border: none;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .lumiel-drawer-subhint {
+    margin: 0;
+    font-size: 0.72rem;
+    line-height: 1.35;
+  }
+
+  .lumiel-clue-drop-hint {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.32rem 0.48rem;
+    border: 1px dashed rgba(251, 191, 36, 0.45);
+    border-radius: 4px;
+    font-size: 0.7rem;
+    color: #fde68a;
+    background: rgba(251, 191, 36, 0.06);
+  }
+
+  .lumiel-clue-cat-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .lumiel-cat-chip {
+    font-size: 0.68rem;
+    padding: 0.16rem 0.45rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .lumiel-cat-chip.is-active {
+    border-color: var(--lumiel-cat-color, var(--lumiel-cyan));
+    color: #ffffff;
+  }
+
+  .lumiel-clues-list,
+  .lumiel-gm-drawer-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding-right: 0.18rem;
+  }
+
+  .lumiel-clue-card,
+  .lumiel-gm-conc-card {
+    background: var(--lumiel-bg-card);
+    border: 1px solid rgba(0, 229, 255, 0.22);
+    border-left: 3px solid var(--lumiel-cat-color, var(--lumiel-cyan));
+    border-radius: 5px;
+    padding: 0.5rem 0.55rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+
+  .lumiel-clue-card {
+    cursor: grab;
+  }
+
+  .lumiel-clue-card:hover {
+    border-color: var(--lumiel-cat-color, var(--lumiel-cyan));
+  }
+
+  .lumiel-clue-card.is-hidden-clue {
+    border-style: dashed;
+    opacity: 0.86;
+  }
+
+  .lumiel-clue-card.is-placed {
+    background: rgba(12, 34, 68, 0.85);
+  }
+
+  .lumiel-clue-card-top {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .lumiel-clue-thumb,
+  .lumiel-node-thumb {
+    width: 30px;
+    height: 30px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .lumiel-clue-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--lumiel-cat-color, var(--lumiel-cyan));
+    border: 1px solid var(--lumiel-cat-color, var(--lumiel-cyan));
+    background: rgba(4, 12, 28, 0.88);
+    flex-shrink: 0;
+  }
+
+  .lumiel-clue-title-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .lumiel-clue-cat-badge {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.64rem;
+    font-weight: 800;
+    color: var(--lumiel-cat-color, var(--lumiel-cyan));
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .lumiel-clue-vis-dot {
+    padding: 0.05rem 0.34rem;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 700;
+  }
+
+  .lumiel-clue-vis-dot.is-open {
+    background: rgba(52, 211, 153, 0.2);
+    color: #6ee7b7;
+    border: 1px solid rgba(52, 211, 153, 0.55);
+  }
+
+  .lumiel-clue-vis-dot.is-secret {
+    background: rgba(251, 191, 36, 0.14);
+    color: #fde68a;
+    border: 1px solid rgba(251, 191, 36, 0.45);
+  }
+
+  .lumiel-clue-title {
+    display: block;
+    font-size: 0.82rem;
+    color: #ffffff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lumiel-clue-excerpt {
+    margin: 0;
+    font-size: 0.74rem;
+    line-height: 1.35;
+    color: #cce5fa;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .lumiel-clue-gmnote {
+    font-size: 0.7rem;
+    color: #f5d0fe;
+    background: rgba(88, 28, 135, 0.35);
+    border-radius: 4px;
+    padding: 0.22rem 0.38rem;
+  }
+
+  .lumiel-clue-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.28rem;
+    align-items: center;
+  }
+
+  .lumiel-inv-canvas-col {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .lumiel-canvas-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    padding: 0.38rem 0.55rem;
+    background: var(--lumiel-bg-panel);
+    border: 1px solid var(--lumiel-border);
+    border-radius: 6px;
+  }
+
+  .lumiel-canvas-create-btns,
+  .lumiel-canvas-view-btns {
+    display: flex;
+    align-items: center;
+    gap: 0.32rem;
+    flex-wrap: wrap;
+  }
+
+  .lumiel-btn-kind-summary { border-color: rgba(0, 229, 255, 0.55); }
+  .lumiel-btn-kind-clue { border-color: rgba(251, 191, 36, 0.55); }
+  .lumiel-btn-kind-question { border-color: rgba(255, 59, 154, 0.55); }
+  .lumiel-btn-kind-conclusion { border-color: rgba(168, 85, 247, 0.65); }
+
+  .lumiel-zoom-readout {
+    min-width: 44px;
+    text-align: center;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--lumiel-cyan);
+  }
+
+  .lumiel-board-viewport {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+    border-radius: 6px;
+    border: 1px solid var(--lumiel-border);
+    background-color: #050c1d;
+    background-image:
+      linear-gradient(rgba(0, 229, 255, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 229, 255, 0.06) 1px, transparent 1px),
+      radial-gradient(circle at 25% 25%, rgba(0, 229, 255, 0.1), transparent 55%),
+      linear-gradient(180deg, rgba(5, 12, 29, 0.96), rgba(3, 8, 20, 0.98));
+    background-size: 32px 32px, 32px 32px, 100% 100%, 100% 100%;
+    user-select: none;
+    cursor: grab;
+  }
+
+  .lumiel-board-viewport.is-drop-hover {
+    border-color: #fbbf24;
+    box-shadow: inset 0 0 26px rgba(251, 191, 36, 0.28);
+  }
+
+  .lumiel-board-stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 2800px;
+    height: 1800px;
+    transform-origin: 0 0;
+  }
+
+  .lumiel-stage-zones {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .lumiel-stage-zone {
+    position: absolute;
+    top: 16px;
+    bottom: 24px;
+    border-radius: 8px;
+    border: 1px dashed rgba(0, 229, 255, 0.14);
+    background: rgba(0, 229, 255, 0.02);
+    padding: 0.55rem 0.85rem;
+  }
+
+  .lumiel-stage-zone span {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: rgba(140, 178, 212, 0.48);
+  }
+
+  .lumiel-stage-zone.is-col-1 { left: 28px; width: 320px; }
+  .lumiel-stage-zone.is-col-2 { left: 372px; width: 370px; border-color: rgba(251, 191, 36, 0.15); }
+  .lumiel-stage-zone.is-col-3 { left: 766px; width: 420px; border-color: rgba(168, 85, 247, 0.18); }
+
+  .lumiel-edges-svg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    overflow: visible;
+  }
+
+  .lumiel-edge-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 16px;
+    pointer-events: stroke;
+    cursor: pointer;
+  }
+
+  .lumiel-edge-path {
+    fill: none;
+    stroke: rgba(0, 229, 255, 0.82);
+    stroke-width: 2.5px;
+    filter: drop-shadow(0 0 6px rgba(0, 229, 255, 0.45));
+    pointer-events: none;
+    transition: stroke 0.15s ease;
+  }
+
+  .lumiel-edge-group:hover .lumiel-edge-path {
+    stroke-width: 3.4px;
+    stroke: #ffffff;
+  }
+
+  .lumiel-edge-group.is-confirmed .lumiel-edge-path {
+    stroke: #34d399;
+    filter: drop-shadow(0 0 7px rgba(52, 211, 153, 0.55));
+  }
+
+  .lumiel-edge-group.is-contradiction .lumiel-edge-path {
+    stroke: #fb7185;
+    stroke-dasharray: 7 5;
+    filter: drop-shadow(0 0 7px rgba(251, 113, 133, 0.5));
+  }
+
+  .lumiel-edge-preview {
+    fill: none;
+    stroke: #00e5ff;
+    stroke-width: 2.5px;
+    stroke-dasharray: 6 5;
+    pointer-events: none;
+  }
+
+  .lumiel-edge-labels-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .lumiel-edge-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+    padding: 0.12rem 0.46rem;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    background: rgba(5, 14, 34, 0.94);
+    color: #e6f7ff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+
+  .lumiel-edge-label.is-empty {
+    opacity: 0.55;
+    padding: 0.08rem 0.34rem;
+  }
+
+  .lumiel-edge-label:hover {
+    opacity: 1;
+    border-color: #ffffff;
+  }
+
+  .lumiel-board-node {
+    position: absolute;
+    width: 250px;
+    z-index: 3;
+    background: rgba(8, 19, 44, 0.94);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    border-top: 3px solid var(--lumiel-node-color, var(--lumiel-cyan));
+    border-radius: 6px;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), 0 0 14px rgba(0, 229, 255, 0.12);
+    display: flex;
+    flex-direction: column;
+    cursor: grab;
+    transition: box-shadow 0.14s ease, border-color 0.14s ease;
+  }
+
+  .lumiel-board-node.is-dragging {
+    cursor: grabbing;
+    z-index: 12;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.65), 0 0 20px rgba(0, 229, 255, 0.35);
+  }
+
+  .lumiel-board-node.is-linking-source {
+    outline: 2px solid #00e5ff;
+    box-shadow: 0 0 22px rgba(0, 229, 255, 0.55);
+  }
+
+  .lumiel-board-node.is-link-target {
+    outline: 2px dashed #34d399;
+    box-shadow: 0 0 22px rgba(52, 211, 153, 0.55);
+  }
+
+  .lumiel-board-node.is-verdict-verified {
+    border-color: rgba(52, 211, 153, 0.8);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), 0 0 16px rgba(52, 211, 153, 0.28);
+  }
+
+  .lumiel-board-node.is-verdict-revealed {
+    border-color: rgba(0, 229, 255, 0.85);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), 0 0 18px rgba(0, 229, 255, 0.32);
+  }
+
+  .lumiel-board-node.is-verdict-false-lead,
+  .lumiel-board-node.is-gm-verdict-false-lead {
+    border-color: rgba(251, 113, 133, 0.8);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), 0 0 16px rgba(251, 113, 133, 0.25);
+  }
+
+  .lumiel-port {
+    position: absolute;
+    top: 50%;
+    width: 13px;
+    height: 13px;
+    margin-top: -6.5px;
+    border-radius: 50%;
+    background: #061228;
+    border: 2px solid var(--lumiel-node-color, var(--lumiel-cyan));
+    box-shadow: 0 0 8px rgba(0, 229, 255, 0.45);
+    z-index: 4;
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+
+  .lumiel-port-in { left: -7px; }
+  .lumiel-port-out { right: -7px; cursor: crosshair; }
+
+  .lumiel-port-out:hover,
+  .lumiel-port-in:hover {
+    transform: scale(1.3);
+    background: var(--lumiel-node-color, var(--lumiel-cyan));
+  }
+
+  .lumiel-node-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.3rem;
+    padding: 0.36rem 0.5rem 0.25rem;
+    border-bottom: 1px solid rgba(0, 229, 255, 0.15);
+  }
+
+  .lumiel-node-badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    align-items: center;
+  }
+
+  .lumiel-node-kind-badge,
+  .lumiel-node-verdict-pill,
+  .lumiel-node-submitted-pill,
+  .lumiel-node-concordance-pill,
+  .lumiel-concordance-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.24rem;
+    padding: 0.08rem 0.36rem;
+    border-radius: 4px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+
+  .lumiel-node-kind-badge {
+    color: var(--lumiel-node-color, var(--lumiel-verdict-color, var(--lumiel-cyan)));
+    background: rgba(4, 11, 26, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .lumiel-node-verdict-pill.is-verdict-verified { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border: 1px solid #34d399; }
+  .lumiel-node-verdict-pill.is-verdict-revealed { background: rgba(0, 229, 255, 0.2); color: #a5f3fc; border: 1px solid #00e5ff; }
+  .lumiel-node-verdict-pill.is-verdict-false-lead { background: rgba(244, 63, 94, 0.2); color: #fecdd3; border: 1px solid #fb7185; }
+  .lumiel-node-verdict-pill.is-verdict-hypothesis { background: rgba(168, 85, 247, 0.2); color: #e9d5ff; border: 1px solid #a855f7; }
+
+  .lumiel-node-submitted-pill {
+    background: rgba(168, 85, 247, 0.25);
+    color: #f3e8ff;
+    border: 1px solid rgba(168, 85, 247, 0.65);
+  }
+
+  .lumiel-node-concordance-pill,
+  .lumiel-concordance-badge {
+    background: rgba(8, 22, 50, 0.9);
+    color: #93c5fd;
+    border: 1px solid rgba(56, 189, 248, 0.4);
+  }
+
+  .lumiel-node-concordance-pill.is-hot,
+  .lumiel-concordance-badge.is-hot {
+    background: rgba(16, 185, 129, 0.24);
+    color: #6ee7b7;
+    border-color: #34d399;
+  }
+
+  .lumiel-node-head-tools {
+    display: flex;
+    align-items: center;
+    gap: 0.16rem;
+    flex-shrink: 0;
+  }
+
+  .lumiel-node-icon-btn {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 4px;
+    border: 1px solid rgba(0, 229, 255, 0.25);
+    background: rgba(6, 15, 36, 0.9);
+    color: #bae6fd;
+    font-size: 0.7rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .lumiel-node-icon-btn:hover {
+    border-color: var(--lumiel-cyan);
+    color: #ffffff;
+  }
+
+  .lumiel-node-icon-btn.is-danger:hover {
+    border-color: var(--lumiel-danger);
+    color: #fda4af;
+  }
+
+  .lumiel-node-body-wrap {
+    padding: 0.45rem 0.55rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .lumiel-node-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .lumiel-node-title {
+    font-size: 0.86rem;
+    line-height: 1.25;
+    color: #ffffff;
+  }
+
+  .lumiel-node-text {
+    margin: 0;
+    font-size: 0.76rem;
+    line-height: 1.38;
+    color: #d6ecff;
+    white-space: pre-wrap;
+    max-height: 110px;
+    overflow-y: auto;
+  }
+
+  .lumiel-node-player-notes {
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: #fde68a;
+    background: rgba(251, 191, 36, 0.08);
+    border-left: 2px solid rgba(251, 191, 36, 0.6);
+    padding: 0.25rem 0.4rem;
+    border-radius: 3px;
+    white-space: pre-wrap;
+  }
+
+  .lumiel-node-player-notes .lbl {
+    font-weight: 700;
+  }
+
+  .lumiel-node-gm-note {
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: #a7f3d0;
+    background: rgba(16, 185, 129, 0.12);
+    border-left: 2px solid #34d399;
+    padding: 0.25rem 0.4rem;
+    border-radius: 3px;
+    white-space: pre-wrap;
+  }
+
+  .lumiel-node-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    padding: 0.34rem 0.5rem;
+    border-top: 1px solid rgba(0, 229, 255, 0.14);
+    background: rgba(4, 11, 26, 0.65);
+  }
+
+  .lumiel-board-empty-hint {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    color: rgba(140, 178, 212, 0.55);
+    text-align: center;
+    padding: 2rem;
+  }
+
+  .lumiel-board-empty-hint i {
+    font-size: 2.2rem;
+  }
+
+  .lumiel-gm-conc-card {
+    border-left-color: var(--lumiel-verdict-color, #a855f7);
+  }
+
+  .lumiel-gm-conc-card.is-hot {
+    border-color: rgba(52, 211, 153, 0.72);
+    background: rgba(10, 42, 46, 0.78);
+  }
+
+  .lumiel-gm-conc-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+  }
+
+  .lumiel-gm-conc-title {
+    font-size: 0.84rem;
+    color: #ffffff;
+  }
+
+  .lumiel-gm-conc-stats {
+    display: flex;
+    gap: 0.35rem;
+    font-size: 0.7rem;
+    color: var(--lumiel-muted);
+  }
+
+  .lumiel-hot-banner {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    border-radius: 4px;
+    padding: 0.25rem 0.42rem;
+  }
+
+  .lumiel-gm-secret-box {
+    background: rgba(59, 7, 100, 0.38);
+    border: 1px solid rgba(168, 85, 247, 0.45);
+    border-radius: 5px;
+    padding: 0.45rem 0.55rem;
+    font-size: 0.74rem;
+    color: #f3e8ff;
+  }
+
+  .lumiel-gm-secret-box p {
+    margin: 0.25rem 0 0;
+    white-space: pre-wrap;
+  }
+
+  .lumiel-drawer-divider {
+    margin-top: 0.35rem;
+    padding-top: 0.4rem;
+    border-top: 1px dashed rgba(0, 229, 255, 0.28);
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: var(--lumiel-cyan);
+    text-transform: uppercase;
+  }
+
+  .lumiel-inv-empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 0.7rem;
+  }
+
+  .lumiel-dialog-clue-checks {
+    max-height: 150px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    padding: 0.38rem;
+    border: 1px solid rgba(0, 229, 255, 0.25);
+    border-radius: 4px;
+    background: rgba(4, 11, 26, 0.75);
+  }
+
   @keyframes lumiel-shimmer {
     0% { background-position: 0% center; }
     100% { background-position: 200% center; }

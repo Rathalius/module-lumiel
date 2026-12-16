@@ -1,0 +1,516 @@
+<div class="lumiel-hud-shell lumiel-investigation-shell {{#if isGmMode}}is-gm-secret-mode{{/if}}">
+  <div class="lumiel-scanlines" aria-hidden="true"></div>
+
+  {{!-- EN-TÊTE & BARRE D'OUTILS --}}
+  <header class="lumiel-inv-topbar">
+    <div class="lumiel-inv-topbar-left">
+      <div class="lumiel-inv-picker">
+        <i class="fa-solid fa-folder-open"></i>
+        {{#if hasInvestigations}}
+          <select class="lumiel-select lumiel-inv-select" data-lumiel-investigation-select aria-label="{{localize 'LUMIEL.Investigation.SelectInvestigation'}}">
+            {{#each investigationOptions as |opt|}}
+              <option value="{{opt.id}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+            {{/each}}
+          </select>
+        {{else}}
+          <span class="lumiel-muted">{{localize "LUMIEL.Investigation.NoInvestigationsShort"}}</span>
+        {{/if}}
+      </div>
+
+      {{#if isGM}}
+        <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="createInvestigation" title="{{localize 'LUMIEL.Investigation.NewCaseButton'}}">
+          <i class="fa-solid fa-plus"></i> {{localize "LUMIEL.Investigation.NewCaseButton"}}
+        </button>
+        {{#if activeInv}}
+          <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="editInvestigation" title="{{localize 'LUMIEL.Investigation.EditCaseButton'}}">
+            <i class="fa-solid fa-pen-to-square"></i>
+          </button>
+          <button type="button"
+                  class="lumiel-btn lumiel-btn-sm {{#if activeInv.visibleToPlayers}}lumiel-btn-success{{/if}}"
+                  data-action="togglePlayerVisibility"
+                  title="{{localize 'LUMIEL.Investigation.ToggleVisibilityHint'}}">
+            <i class="fa-solid {{#if activeInv.visibleToPlayers}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
+            {{#if activeInv.visibleToPlayers}}
+              {{localize "LUMIEL.Investigation.VisibleTag"}}
+            {{else}}
+              {{localize "LUMIEL.Investigation.HiddenTag"}}
+            {{/if}}
+          </button>
+          <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="pushInvestigationAll" title="{{localize 'LUMIEL.Investigation.PushAllButton'}}">
+            <i class="fa-solid fa-paper-plane"></i> {{localize "LUMIEL.Investigation.PushAllButton"}}
+          </button>
+        {{/if}}
+      {{/if}}
+    </div>
+
+    {{#if isGM}}
+      {{#if activeInv}}
+        <div class="lumiel-inv-mode-switch" role="tablist">
+          <button type="button"
+                  class="lumiel-tab-btn lumiel-btn-sm {{#if isPlayerMode}}is-active{{/if}}"
+                  data-action="switchBoardMode"
+                  data-mode="player">
+            <i class="fa-solid fa-users"></i> {{localize "LUMIEL.Investigation.PlayerBoardTab"}}
+          </button>
+          <button type="button"
+                  class="lumiel-tab-btn lumiel-btn-sm is-gm-tab {{#if isGmMode}}is-active{{/if}}"
+                  data-action="switchBoardMode"
+                  data-mode="gm">
+            <i class="fa-solid fa-user-secret"></i> {{localize "LUMIEL.Investigation.GmBoardTab"}}
+          </button>
+          <button type="button"
+                  class="lumiel-btn lumiel-btn-sm {{#if showGmDrawer}}is-active-drawer{{/if}}"
+                  data-action="toggleGmDrawer"
+                  title="{{localize 'LUMIEL.Investigation.ToggleDrawerButton'}}">
+            <i class="fa-solid fa-scale-balanced"></i> {{localize "LUMIEL.Investigation.GmConclusionsHeading"}} ({{gmConclusionsSummary.length}})
+          </button>
+        </div>
+      {{/if}}
+    {{/if}}
+  </header>
+
+  {{#if activeInv}}
+    {{#if isGmMode}}
+      <div class="lumiel-gm-secret-banner">
+        <i class="fa-solid fa-user-secret"></i>
+        <span>{{localize "LUMIEL.Investigation.GmSecretBanner"}}</span>
+      </div>
+    {{else if activeInv.summary}}
+      <div class="lumiel-inv-summary-strip">
+        <span class="lumiel-inv-code-pill">{{activeInv.code}}</span>
+        <span class="lumiel-inv-summary-text">{{activeInv.summary}}</span>
+      </div>
+    {{/if}}
+
+    {{!-- CORPS 3 ZONES : TIROIR INDICES / CANVAS / TIROIR CONCLUSIONS MJ --}}
+    <div class="lumiel-inv-workspace">
+      {{!-- TIROIR GAUCHE : INDICES --}}
+      <aside class="lumiel-inv-drawer lumiel-inv-clues-drawer {{#if isGM}}has-dropzone{{/if}}" data-lumiel-clue-dropzone>
+        <div class="lumiel-inv-drawer-head">
+          <h4><i class="fa-solid fa-box-open"></i> {{localize "LUMIEL.Investigation.CluesTrayHeading"}} ({{clues.length}})</h4>
+          {{#if isGM}}
+            <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="createClue">
+              <i class="fa-solid fa-plus"></i> {{localize "LUMIEL.Investigation.AddClueButton"}}
+            </button>
+          {{/if}}
+        </div>
+
+        {{#if isGM}}
+          <div class="lumiel-clue-drop-hint">
+            <i class="fa-solid fa-hand-pointer"></i>
+            <span>{{localize "LUMIEL.Investigation.ClueDropHint"}}</span>
+          </div>
+        {{/if}}
+
+        <div class="lumiel-clue-cat-filters">
+          {{#each categoryFilters as |cat|}}
+            <button type="button"
+                    class="lumiel-filter-chip lumiel-cat-chip {{#if cat.active}}is-active{{/if}}"
+                    data-action="filterClueCategory"
+                    data-category-id="{{cat.id}}"
+                    style="--lumiel-cat-color: {{cat.color}};">
+              {{#if cat.icon}}<i class="{{cat.icon}}"></i>{{/if}}
+              <span>{{cat.shortLabel}}</span>
+            </button>
+          {{/each}}
+        </div>
+
+        <div class="lumiel-clues-list" data-lumiel-scroll-key="clues">
+          {{#each clues as |clue|}}
+            <article class="lumiel-clue-card {{#if clue.isPlacedOnActiveBoard}}is-placed{{/if}} {{#unless clue.revealed}}is-hidden-clue{{/unless}}"
+                     draggable="true"
+                     data-clue-id="{{clue.id}}"
+                     style="--lumiel-cat-color: {{clue.categoryInfo.color}};">
+              <div class="lumiel-clue-card-top">
+                {{#if clue.img}}
+                  <img src="{{clue.img}}" alt="" class="lumiel-clue-thumb" />
+                {{else}}
+                  <span class="lumiel-clue-icon"><i class="{{clue.categoryInfo.icon}}"></i></span>
+                {{/if}}
+                <div class="lumiel-clue-title-wrap">
+                  <div class="lumiel-clue-cat-badge">
+                    <span>{{clue.categoryInfo.label}}</span>
+                    {{#if ../isGM}}
+                      <span class="lumiel-clue-vis-dot {{#if clue.revealed}}is-open{{else}}is-secret{{/if}}">
+                        {{#if clue.revealed}}Dévoilé{{else}}Caché{{/if}}
+                      </span>
+                    {{/if}}
+                  </div>
+                  <strong class="lumiel-clue-title">{{clue.title}}</strong>
+                </div>
+              </div>
+
+              {{#if clue.body}}
+                <p class="lumiel-clue-excerpt">{{clue.body}}</p>
+              {{/if}}
+
+              {{#if clue.gmNote}}
+                <div class="lumiel-clue-gmnote"><i class="fa-solid fa-eye-slash"></i> {{clue.gmNote}}</div>
+              {{/if}}
+
+              <div class="lumiel-clue-actions">
+                {{#if ../canEditBoard}}
+                  <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="placeClueOnBoard" data-clue-id="{{clue.id}}" title="{{localize 'LUMIEL.Investigation.PlaceOnBoardHint'}}">
+                    <i class="fa-solid {{#if clue.isPlacedOnActiveBoard}}fa-location-crosshairs{{else}}fa-plus{{/if}}"></i>
+                    {{#if clue.isPlacedOnActiveBoard}}{{localize "LUMIEL.Investigation.PlacedShort"}}{{else}}{{localize "LUMIEL.Investigation.PlaceShort"}}{{/if}}
+                  </button>
+                {{/if}}
+                {{#if clue.docUuid}}
+                  <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="openLinkedDoc" data-doc-uuid="{{clue.docUuid}}" title="{{localize 'LUMIEL.Investigation.OpenDocHint'}}">
+                    <i class="fa-solid fa-up-right-from-square"></i>
+                  </button>
+                {{/if}}
+                {{#if ../isGM}}
+                  <button type="button"
+                          class="lumiel-btn lumiel-btn-sm {{#if clue.revealed}}lumiel-btn-success{{/if}}"
+                          data-action="toggleClueReveal"
+                          data-clue-id="{{clue.id}}"
+                          title="{{#if clue.revealed}}{{localize 'LUMIEL.Investigation.HideClueHint'}}{{else}}{{localize 'LUMIEL.Investigation.RevealClueHint'}}{{/if}}">
+                    <i class="fa-solid {{#if clue.revealed}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
+                  </button>
+                  <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="editClue" data-clue-id="{{clue.id}}" title="{{localize 'LUMIEL.Investigation.EditClueHint'}}">
+                    <i class="fa-solid fa-pen"></i>
+                  </button>
+                  <button type="button" class="lumiel-btn lumiel-btn-danger lumiel-btn-sm" data-action="deleteClue" data-clue-id="{{clue.id}}" title="{{localize 'LUMIEL.Investigation.DeleteClueHint'}}">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                {{/if}}
+              </div>
+            </article>
+          {{else}}
+            <p class="lumiel-muted lumiel-empty-tray">{{localize "LUMIEL.Investigation.EmptyClues"}}</p>
+          {{/each}}
+        </div>
+      </aside>
+
+      {{!-- ZONE CENTRALE : BARRE D'OUTILS CANVAS + TABLEAU 2D --}}
+      <main class="lumiel-inv-canvas-col">
+        <div class="lumiel-canvas-toolbar">
+          <div class="lumiel-canvas-create-btns">
+            {{#if canEditBoard}}
+              <button type="button" class="lumiel-btn lumiel-btn-sm lumiel-btn-kind-summary" data-action="addNode" data-kind="summary">
+                <i class="fa-solid fa-file-lines"></i> + {{localize "LUMIEL.Investigation.AddSummaryButton"}}
+              </button>
+              <button type="button" class="lumiel-btn lumiel-btn-sm lumiel-btn-kind-clue" data-action="addNode" data-kind="clue">
+                <i class="fa-solid fa-note-sticky"></i> + {{localize "LUMIEL.Investigation.AddNoteButton"}}
+              </button>
+              <button type="button" class="lumiel-btn lumiel-btn-sm lumiel-btn-kind-question" data-action="addNode" data-kind="question">
+                <i class="fa-solid fa-circle-question"></i> + {{localize "LUMIEL.Investigation.AddQuestionButton"}}
+              </button>
+              <button type="button" class="lumiel-btn lumiel-btn-sm lumiel-btn-kind-conclusion" data-action="addNode" data-kind="conclusion">
+                <i class="fa-solid fa-diagram-next"></i> + {{localize "LUMIEL.Investigation.AddConclusionButton"}}
+              </button>
+            {{/if}}
+          </div>
+
+          <div class="lumiel-canvas-view-btns">
+            {{#if canEditBoard}}
+              <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="autoLayout" title="{{localize 'LUMIEL.Investigation.AutoLayoutHint'}}">
+                <i class="fa-solid fa-arrow-right-long"></i> {{localize "LUMIEL.Investigation.AutoLayoutButton"}}
+              </button>
+            {{/if}}
+            <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="zoomOut" title="Dézoomer">
+              <i class="fa-solid fa-magnifying-glass-minus"></i>
+            </button>
+            <span class="lumiel-zoom-readout" data-lumiel-zoom-readout>{{zoomPercent}}%</span>
+            <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="zoomIn" title="Zoomer">
+              <i class="fa-solid fa-magnifying-glass-plus"></i>
+            </button>
+            <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="resetViewport" title="{{localize 'LUMIEL.Investigation.ResetViewHint'}}">
+              <i class="fa-solid fa-compress"></i>
+            </button>
+          </div>
+        </div>
+
+        {{#if isLinkingMode}}
+          <div class="lumiel-linking-banner">
+            <span><i class="fa-solid fa-link"></i> {{localize "LUMIEL.Investigation.LinkingBanner"}}</span>
+            <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="cancelLinking">
+              {{localize "LUMIEL.Investigation.CancelLinkingButton"}}
+            </button>
+          </div>
+        {{/if}}
+
+        <div class="lumiel-board-viewport"
+             data-lumiel-board-viewport
+             data-can-edit="{{#if canEditBoard}}1{{else}}0{{/if}}">
+          <div class="lumiel-board-stage" data-lumiel-board-stage>
+            {{!-- Repères visuels doux de gauche à droite (style Silver Palace) --}}
+            <div class="lumiel-stage-zones" aria-hidden="true">
+              <div class="lumiel-stage-zone is-col-1">
+                <span>1. {{localize "LUMIEL.Investigation.ZoneSummary"}}</span>
+              </div>
+              <div class="lumiel-stage-zone is-col-2">
+                <span>2. {{localize "LUMIEL.Investigation.ZoneClues"}}</span>
+              </div>
+              <div class="lumiel-stage-zone is-col-3">
+                <span>3. {{localize "LUMIEL.Investigation.ZoneConclusions"}}</span>
+              </div>
+            </div>
+
+            {{!-- Couche SVG des fils lumineux --}}
+            <svg class="lumiel-edges-svg" width="2800" height="1800" aria-hidden="false">
+              <defs>
+                <marker id="lumiel-arrow-link" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#00e5ff" />
+                </marker>
+                <marker id="lumiel-arrow-confirmed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+                </marker>
+                <marker id="lumiel-arrow-contradiction" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185" />
+                </marker>
+              </defs>
+
+              {{#each boardEdges as |edge|}}
+                <g class="lumiel-edge-group {{edge.styleClass}}"
+                   data-edge-id="{{edge.id}}"
+                   data-from="{{edge.from}}"
+                   data-to="{{edge.to}}">
+                  <path class="lumiel-edge-hit"
+                        d="M 0 0 L 10 10"
+                        data-action="editEdge"
+                        data-edge-id="{{edge.id}}" />
+                  <path class="lumiel-edge-path"
+                        d="M 0 0 L 10 10"
+                        marker-end="url(#lumiel-arrow-{{edge.style}})" />
+                </g>
+              {{/each}}
+
+              <path class="lumiel-edge-preview" data-lumiel-edge-preview d="" hidden />
+            </svg>
+
+            {{!-- Étiquettes des fils --}}
+            <div class="lumiel-edge-labels-layer">
+              {{#each boardEdges as |edge|}}
+                <button type="button"
+                        class="lumiel-edge-label {{edge.styleClass}} {{#unless edge.label}}is-empty{{/unless}}"
+                        data-action="editEdge"
+                        data-edge-id="{{edge.id}}"
+                        title="{{localize 'LUMIEL.Investigation.EditEdgeHint'}}">
+                  {{#if edge.label}}{{edge.label}}{{else}}<i class="fa-solid fa-ellipsis"></i>{{/if}}
+                </button>
+              {{/each}}
+            </div>
+
+            {{!-- Cartes / Nœuds du tableau --}}
+            {{#each boardNodes as |node|}}
+              <article class="lumiel-board-node is-kind-{{node.kind}} {{node.verdictClass}} {{#if node.isLinkingSource}}is-linking-source{{/if}}"
+                       data-node-id="{{node.id}}"
+                       style="left: {{node.x}}px; top: {{node.y}}px; --lumiel-node-color: {{node.accentColor}};">
+                <span class="lumiel-port lumiel-port-in" data-port="in" title="{{localize 'LUMIEL.Investigation.PortInHint'}}"></span>
+                <span class="lumiel-port lumiel-port-out" data-port="out" title="{{localize 'LUMIEL.Investigation.PortOutHint'}}"></span>
+
+                <header class="lumiel-node-header">
+                  <div class="lumiel-node-badge-row">
+                    <span class="lumiel-node-kind-badge">
+                      <i class="{{node.kindIcon}}"></i> {{node.kindBadge}}
+                    </span>
+                    {{#if node.verdictBadgeLabel}}
+                      <span class="lumiel-node-verdict-pill {{node.verdictClass}}">{{node.verdictBadgeLabel}}</span>
+                    {{/if}}
+                    {{#if node.isSubmitted}}
+                      <span class="lumiel-node-submitted-pill"><i class="fa-solid fa-paper-plane"></i> Soumise</span>
+                    {{/if}}
+                    {{#if node.concordance}}
+                      <span class="lumiel-node-concordance-pill {{#if node.concordance.isHot}}is-hot{{/if}}">
+                        {{node.concordance.matchedCount}}/{{node.concordance.totalExpected}}
+                      </span>
+                    {{/if}}
+                  </div>
+
+                  <div class="lumiel-node-head-tools">
+                    {{#if ../canEditBoard}}
+                      <button type="button" class="lumiel-node-icon-btn" data-action="startLinkFromNode" data-node-id="{{node.id}}" title="{{localize 'LUMIEL.Investigation.LinkFromNodeHint'}}">
+                        <i class="fa-solid fa-link"></i>
+                      </button>
+                      <button type="button" class="lumiel-node-icon-btn" data-action="editNode" data-node-id="{{node.id}}" title="{{localize 'LUMIEL.Investigation.EditNodeHint'}}">
+                        <i class="fa-solid fa-pen"></i>
+                      </button>
+                    {{/if}}
+                    {{#if node.canDelete}}
+                      <button type="button" class="lumiel-node-icon-btn is-danger" data-action="deleteNode" data-node-id="{{node.id}}" title="{{localize 'LUMIEL.Investigation.DeleteNodeHint'}}">
+                        <i class="fa-solid fa-xmark"></i>
+                      </button>
+                    {{/if}}
+                  </div>
+                </header>
+
+                <div class="lumiel-node-body-wrap">
+                  <div class="lumiel-node-title-row">
+                    {{#if node.img}}
+                      <img src="{{node.img}}" alt="" class="lumiel-node-thumb" />
+                    {{/if}}
+                    <strong class="lumiel-node-title">{{node.title}}</strong>
+                  </div>
+
+                  {{#if node.body}}
+                    <p class="lumiel-node-text">{{node.body}}</p>
+                  {{/if}}
+
+                  {{#if node.playerNotes}}
+                    <div class="lumiel-node-player-notes">
+                      <span class="lbl"><i class="fa-solid fa-pen-fancy"></i> Note :</span>
+                      <span>{{node.playerNotes}}</span>
+                    </div>
+                  {{/if}}
+
+                  {{#if node.gmNote}}
+                    <div class="lumiel-node-gm-note">
+                      <i class="fa-solid fa-user-shield"></i> {{node.gmNote}}
+                    </div>
+                  {{/if}}
+                </div>
+
+                {{#if node.hasFooterActions}}
+                  <footer class="lumiel-node-footer">
+                    {{#if node.docUuid}}
+                      <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="openLinkedDoc" data-doc-uuid="{{node.docUuid}}">
+                        <i class="fa-solid fa-book-open"></i> {{localize "LUMIEL.Investigation.OpenDocShort"}}
+                      </button>
+                    {{/if}}
+                    {{#if node.canSubmit}}
+                      <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="submitConclusion" data-node-id="{{node.id}}">
+                        <i class="fa-solid fa-paper-plane"></i> {{localize "LUMIEL.Investigation.SubmitToGmButton"}}
+                      </button>
+                    {{/if}}
+                    {{#if node.canValidate}}
+                      <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="validateConclusion" data-node-id="{{node.id}}">
+                        <i class="fa-solid fa-gavel"></i> {{localize "LUMIEL.Investigation.ValidateButton"}}
+                      </button>
+                    {{/if}}
+                    {{#if node.canRevealFromNode}}
+                      {{#if node.isRevealedToPlayers}}
+                        <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="unrevealGmConclusion" data-gm-node-id="{{node.id}}">
+                          <i class="fa-solid fa-eye-slash"></i> {{localize "LUMIEL.Investigation.UnrevealButton"}}
+                        </button>
+                      {{else}}
+                        <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="revealGmConclusion" data-gm-node-id="{{node.id}}">
+                          <i class="fa-solid fa-bullhorn"></i> {{localize "LUMIEL.Investigation.RevealButton"}}
+                        </button>
+                      {{/if}}
+                    {{/if}}
+                  </footer>
+                {{/if}}
+              </article>
+            {{/each}}
+          </div>
+
+          {{#unless boardNodes.length}}
+            <div class="lumiel-board-empty-hint">
+              <i class="fa-solid fa-diagram-project"></i>
+              <p>{{#if isGmMode}}{{localize "LUMIEL.Investigation.EmptyGmBoardHint"}}{{else}}{{localize "LUMIEL.Investigation.EmptyPlayerBoardHint"}}{{/if}}</p>
+            </div>
+          {{/unless}}
+        </div>
+      </main>
+
+      {{!-- TIROIR DROIT (MJ UNIQUEMENT) : CONCLUSIONS SECRÈTES & CONCORDANCE --}}
+      {{#if showGmDrawer}}
+        <aside class="lumiel-inv-drawer lumiel-inv-gm-drawer">
+          <div class="lumiel-inv-drawer-head">
+            <h4><i class="fa-solid fa-scale-balanced"></i> {{localize "LUMIEL.Investigation.GmConclusionsHeading"}}</h4>
+            <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="switchBoardMode" data-mode="gm" title="Basculer sur le Cheminement MJ">
+              <i class="fa-solid fa-diagram-predecessor"></i>
+            </button>
+          </div>
+
+          <p class="lumiel-muted lumiel-drawer-subhint">{{localize "LUMIEL.Investigation.GmConcordanceHint"}}</p>
+
+          <div class="lumiel-gm-drawer-list" data-lumiel-scroll-key="gm">
+            {{#if activeInv.gmSecretNote}}
+              <div class="lumiel-gm-secret-box">
+                <strong><i class="fa-solid fa-lock"></i> {{localize "LUMIEL.Investigation.GmSecretNoteLabel"}}</strong>
+                <p>{{activeInv.gmSecretNote}}</p>
+              </div>
+            {{/if}}
+
+            {{#each gmConclusionsSummary as |gc|}}
+              <article class="lumiel-gm-conc-card {{#if gc.concordance.isHot}}is-hot{{/if}} {{#if gc.isRevealed}}is-revealed{{/if}}" style="--lumiel-verdict-color: {{gc.verdictInfo.color}};">
+                <div class="lumiel-gm-conc-top">
+                  <span class="lumiel-node-kind-badge">
+                    <i class="{{gc.verdictInfo.icon}}"></i> {{gc.verdictInfo.label}}
+                  </span>
+                  <span class="lumiel-concordance-badge {{#if gc.concordance.isHot}}is-hot{{/if}}">
+                    {{gc.concordance.matchedCount}}/{{gc.concordance.totalExpected}} indices
+                  </span>
+                </div>
+                <strong class="lumiel-gm-conc-title">{{gc.title}}</strong>
+                {{#if gc.body}}
+                  <p class="lumiel-clue-excerpt">{{gc.body}}</p>
+                {{/if}}
+                <div class="lumiel-gm-conc-stats">
+                  <span>Reliés : {{gc.concordance.connectedClueIds.length}}</span>
+                  <span>•</span>
+                  <span>Vers conclusion : {{gc.concordance.linkedToConclusionCount}}</span>
+                </div>
+                {{#if gc.concordance.isHot}}
+                  {{#unless gc.isRevealed}}
+                    <div class="lumiel-hot-banner">
+                      <i class="fa-solid fa-sparkles"></i> {{localize "LUMIEL.Investigation.HotMatchNotice"}}
+                    </div>
+                  {{/unless}}
+                {{/if}}
+                <div class="lumiel-clue-actions">
+                  {{#if gc.isRevealed}}
+                    <span class="lumiel-clue-vis-dot is-open"><i class="fa-solid fa-check"></i> Dévoilée</span>
+                    <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="unrevealGmConclusion" data-gm-node-id="{{gc.id}}">
+                      <i class="fa-solid fa-eye-slash"></i> {{localize "LUMIEL.Investigation.UnrevealButton"}}
+                    </button>
+                  {{else}}
+                    <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="revealGmConclusion" data-gm-node-id="{{gc.id}}">
+                      <i class="fa-solid fa-bullhorn"></i> {{localize "LUMIEL.Investigation.RevealButton"}}
+                    </button>
+                  {{/if}}
+                </div>
+              </article>
+            {{else}}
+              <p class="lumiel-muted lumiel-empty-tray">{{localize "LUMIEL.Investigation.NoGmConclusionsYet"}}</p>
+            {{/each}}
+
+            {{#if playerConclusionsList.length}}
+              <div class="lumiel-drawer-divider">{{localize "LUMIEL.Investigation.PlayerHypothesesHeading"}} ({{playerConclusionsList.length}})</div>
+              {{#each playerConclusionsList as |pc|}}
+                <article class="lumiel-gm-conc-card is-player-hyp {{pc.verdictClass}}">
+                  <div class="lumiel-gm-conc-top">
+                    <span class="lumiel-node-verdict-pill {{pc.verdictClass}}">{{pc.verdictBadgeLabel}}</span>
+                    {{#if pc.isSubmitted}}
+                      <span class="lumiel-node-submitted-pill">Soumise</span>
+                    {{/if}}
+                  </div>
+                  <strong>{{pc.title}}</strong>
+                  <div class="lumiel-clue-actions">
+                    <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="validateConclusion" data-node-id="{{pc.id}}">
+                      <i class="fa-solid fa-gavel"></i> {{localize "LUMIEL.Investigation.ValidateButton"}}
+                    </button>
+                  </div>
+                </article>
+              {{/each}}
+            {{/if}}
+          </div>
+        </aside>
+      {{/if}}
+    </div>
+  {{else}}
+    <section class="lumiel-panel lumiel-inv-empty-state">
+      <div class="lumiel-hologram-emblem" aria-hidden="true">
+        <i class="fa-solid fa-magnifying-glass-chart"></i>
+      </div>
+      <h2>{{localize "LUMIEL.Investigation.NoInvestigationHeading"}}</h2>
+      <p class="lumiel-muted">
+        {{#if isGM}}
+          {{localize "LUMIEL.Investigation.NoInvestigationGmBody"}}
+        {{else}}
+          {{localize "LUMIEL.Investigation.NoInvestigationPlayerBody"}}
+        {{/if}}
+      </p>
+      {{#if isGM}}
+        <div class="lumiel-center-actions">
+          <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-lg" data-action="createInvestigation">
+            <i class="fa-solid fa-plus"></i> {{localize "LUMIEL.Investigation.NewCaseButton"}}
+          </button>
+        </div>
+      {{/if}}
+    </section>
+  {{/if}}
+</div>

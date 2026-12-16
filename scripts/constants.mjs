@@ -3,6 +3,7 @@ export const SOCKET_NAME = "module.module-lumiel";
 export const QUERY_FETCH_CLASS = "module-lumiel.fetchClassData";
 export const QUERY_SUBMIT_PLAYER_MESSAGE = "module-lumiel.submitPlayerMessage";
 export const QUERY_CLAIM_CUSTOM_QUIZ_OUTCOME = "module-lumiel.claimCustomQuizOutcome";
+export const QUERY_INVESTIGATION_MUTATION = "module-lumiel.investigationMutation";
 export const TROLL_PACK_NAME = "lumiel-classes-debiles";
 export const TROLL_PACK_ID = `world.${TROLL_PACK_NAME}`;
 export const TROLL_PACK_SCHEMA_VERSION = 5;
@@ -478,6 +479,74 @@ export const PLAYER_REQUEST_STYLE = {
 export function getSystemMessageStyle(styleId) {
   if (styleId === PLAYER_REQUEST_STYLE.id) return PLAYER_REQUEST_STYLE;
   return SYSTEM_MESSAGE_STYLES.find((s) => s.id === styleId) ?? SYSTEM_MESSAGE_STYLES[0];
+}
+
+export const CLUE_CATEGORIES = [
+  {
+    id: "evidence",
+    label: "Preuve physique",
+    icon: "fa-solid fa-fingerprint",
+    color: "#fbbf24"
+  },
+  {
+    id: "testimony",
+    label: "Témoignage",
+    icon: "fa-solid fa-comments",
+    color: "#38bdf8"
+  },
+  {
+    id: "observation",
+    label: "Observation",
+    icon: "fa-solid fa-eye",
+    color: "#34d399"
+  },
+  {
+    id: "document",
+    label: "Document / Archive",
+    icon: "fa-solid fa-scroll",
+    color: "#f59e0b"
+  },
+  {
+    id: "suspect",
+    label: "Suspect / PNJ",
+    icon: "fa-solid fa-user-secret",
+    color: "#ff3b9a"
+  },
+  {
+    id: "location",
+    label: "Lieu / Scène",
+    icon: "fa-solid fa-location-dot",
+    color: "#a855f7"
+  }
+];
+
+export const INVESTIGATION_VERDICT_TYPES = [
+  {
+    id: "true",
+    label: "Vérité / Vraie Conclusion",
+    color: "#34d399",
+    icon: "fa-solid fa-crown"
+  },
+  {
+    id: "step",
+    label: "Déduction intermédiaire",
+    color: "#00e5ff",
+    icon: "fa-solid fa-lightbulb"
+  },
+  {
+    id: "false_lead",
+    label: "Fausse piste / Fin alternative",
+    color: "#fb7185",
+    icon: "fa-solid fa-triangle-exclamation"
+  }
+];
+
+export function getClueCategoryInfo(categoryId) {
+  return CLUE_CATEGORIES.find((c) => c.id === categoryId) ?? CLUE_CATEGORIES[0];
+}
+
+export function getVerdictTypeInfo(verdictType) {
+  return INVESTIGATION_VERDICT_TYPES.find((v) => v.id === verdictType) ?? INVESTIGATION_VERDICT_TYPES[0];
 }
 
 export function getRankInfo(rankId) {

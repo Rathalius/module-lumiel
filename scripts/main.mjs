@@ -41,6 +41,11 @@ import {
   pushCustomQuizToActor,
   pushCustomQuizToAllPlayers
 } from "./custom-quizzes.mjs";
+import {
+  registerInvestigationQueries,
+  getInvestigations,
+  pushInvestigationToAllPlayers
+} from "./investigations.mjs";
 import { StatusWindowApp } from "./apps/status-window.mjs";
 import { ClassQuizApp } from "./apps/class-quiz.mjs";
 import { GmDashboardApp } from "./apps/gm-dashboard.mjs";
@@ -49,6 +54,7 @@ import { SystemMessageComposerApp } from "./apps/system-message-composer.mjs";
 import { MessageHistoryApp } from "./apps/message-history.mjs";
 import { CustomQuizApp } from "./apps/custom-quiz.mjs";
 import { CustomQuizEditorApp } from "./apps/custom-quiz-editor.mjs";
+import { InvestigationBoardApp } from "./apps/investigation-board.mjs";
 
 function resolveTargetActor(explicitActor = null) {
   if (explicitActor) return explicitActor;
@@ -139,6 +145,13 @@ Hooks.once("init", () => {
     default: []
   });
 
+  game.settings.register(MODULE_ID, "investigations", {
+    scope: "world",
+    config: false,
+    type: Array,
+    default: []
+  });
+
   game.settings.register(MODULE_ID, "discoveredClassesCache", {
     scope: "world",
     config: false,
@@ -164,6 +177,7 @@ Hooks.once("init", () => {
 
   registerQueries();
   registerCustomQuizQueries();
+  registerInvestigationQueries();
 });
 
 Hooks.once("setup", () => {
@@ -206,6 +220,15 @@ Hooks.once("setup", () => {
     }
   });
 
+  game.keybindings.register(MODULE_ID, "openInvestigationBoard", {
+    name: "LUMIEL.Keybindings.OpenInvestigationBoard.Name",
+    hint: "LUMIEL.Keybindings.OpenInvestigationBoard.Hint",
+    editable: [{ key: "KeyE", modifiers: ["Shift"] }],
+    onDown: () => {
+      InvestigationBoardApp.open();
+    }
+  });
+
   const mod = game.modules.get(MODULE_ID);
   if (mod) {
     mod.api = {
@@ -218,6 +241,10 @@ Hooks.once("setup", () => {
       openGmDashboard: () => GmDashboardApp.open(),
       openSystemMessageComposer: (target) => SystemMessageComposerApp.open(target),
       openMessageHistory: (options = {}) => MessageHistoryApp.open(options),
+      openInvestigationBoard: (investigationId = null, options = {}) =>
+        InvestigationBoardApp.open(investigationId, options),
+      pushInvestigationToAllPlayers,
+      getInvestigations,
       sendSystemMessage,
       sendPlayerMessageToAdmin,
       showSystemMessage: (payload) => SystemMessageApp.show(payload),
@@ -348,12 +375,23 @@ Hooks.on("getSceneControlButtons", (controls) => {
     }
   };
 
+  tokenControls.tools["lumiel-investigation"] = {
+    name: "lumiel-investigation",
+    title: "LUMIEL.Controls.SceneInvestigation",
+    icon: "fa-solid fa-magnifying-glass-chart",
+    order: 92,
+    button: true,
+    onChange: () => {
+      InvestigationBoardApp.open();
+    }
+  };
+
   if (game.user.isGM) {
     tokenControls.tools["lumiel-gm"] = {
       name: "lumiel-gm",
       title: "LUMIEL.Controls.SceneGm",
       icon: "fa-solid fa-sliders",
-      order: 92,
+      order: 93,
       button: true,
       onChange: () => {
         GmDashboardApp.open();
@@ -364,7 +402,7 @@ Hooks.on("getSceneControlButtons", (controls) => {
       name: "lumiel-message",
       title: "LUMIEL.Controls.SceneMessage",
       icon: "fa-solid fa-tower-broadcast",
-      order: 93,
+      order: 94,
       button: true,
       onChange: () => {
         SystemMessageComposerApp.open({ target: "all" });
