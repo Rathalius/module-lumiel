@@ -405,7 +405,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
           ? game.i18n.localize("LUMIEL.Investigation.OpenActorShort")
           : game.i18n.localize("LUMIEL.Investigation.OpenDocShort");
       const nodeCategory = n.category || "";
-      const isPortraitCard = Boolean(n.img && (nodeCategory === "npc" || nodeCategory === "suspect"));
+      const isPortraitCard = Boolean(n.img && (nodeCategory === "npc" || nodeCategory === "suspect" || nodeCategory === "victim"));
       const createdByName = n.createdByName || "";
       const updatedByName = (n.updatedByName && n.updatedByName !== createdByName) ? n.updatedByName : "";
 

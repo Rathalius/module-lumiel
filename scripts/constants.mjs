@@ -501,6 +501,12 @@ export const CLUE_CATEGORIES = [
     color: "#ff3b9a"
   },
   {
+    id: "victim",
+    label: "Victime",
+    icon: "fa-solid fa-skull",
+    color: "#dc2626"
+  },
+  {
     id: "testimony",
     label: "Témoignage",
     icon: "fa-solid fa-comments",
