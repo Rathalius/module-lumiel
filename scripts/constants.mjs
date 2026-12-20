@@ -484,9 +484,21 @@ export function getSystemMessageStyle(styleId) {
 export const CLUE_CATEGORIES = [
   {
     id: "evidence",
-    label: "Preuve physique",
+    label: "Preuve / Objet",
     icon: "fa-solid fa-fingerprint",
     color: "#fbbf24"
+  },
+  {
+    id: "npc",
+    label: "PNJ",
+    icon: "fa-solid fa-user-tie",
+    color: "#0ea5e9"
+  },
+  {
+    id: "suspect",
+    label: "Suspect",
+    icon: "fa-solid fa-user-secret",
+    color: "#ff3b9a"
   },
   {
     id: "testimony",
@@ -505,12 +517,6 @@ export const CLUE_CATEGORIES = [
     label: "Document / Archive",
     icon: "fa-solid fa-scroll",
     color: "#f59e0b"
-  },
-  {
-    id: "suspect",
-    label: "Suspect / PNJ",
-    icon: "fa-solid fa-user-secret",
-    color: "#ff3b9a"
   },
   {
     id: "location",
@@ -540,6 +546,23 @@ export const INVESTIGATION_VERDICT_TYPES = [
     icon: "fa-solid fa-triangle-exclamation"
   }
 ];
+
+export const INVESTIGATION_EDGE_STYLES = [
+  { id: "link", label: "Fil rouge — Lien logique", shortLabel: "Rouge (Lien)", css: "is-link", color: "#dc2626", dash: "" },
+  { id: "confirmed", label: "Fil vert — Preuve confirmée / Alibi", shortLabel: "Vert (Preuve)", css: "is-confirmed", color: "#059669", dash: "" },
+  { id: "contradiction", label: "Fil ambre — Contradiction / Doute", shortLabel: "Ambre (Doute)", css: "is-contradiction", color: "#d97706", dash: "8 5" },
+  { id: "ally", label: "Fil bleu — Allié / Relation / Famille", shortLabel: "Bleu (Relation)", css: "is-ally", color: "#2563eb", dash: "" },
+  { id: "secret", label: "Fil violet — Complicité / Secret / Magie", shortLabel: "Violet (Secret)", css: "is-secret", color: "#7c3aed", dash: "" },
+  { id: "motive", label: "Fil rose — Mobile / Trahison / Conflit", shortLabel: "Rose (Mobile)", css: "is-motive", color: "#db2777", dash: "10 4" },
+  { id: "timeline", label: "Fil cyan — Chronologie / Trajet", shortLabel: "Cyan (Trajet)", css: "is-timeline", color: "#0891b2", dash: "2 7" },
+  { id: "theory", label: "Fil blanc — Rumeur / Hypothèse fragile", shortLabel: "Blanc (Rumeur)", css: "is-theory", color: "#f8fafc", dash: "5 5" },
+  { id: "danger", label: "Fil noir — Menace / Crime / Mortel", shortLabel: "Noir (Crime)", css: "is-danger", color: "#18181b", dash: "" },
+  { id: "gold", label: "Fil doré — Piste majeure / Clé", shortLabel: "Or (Clé)", css: "is-gold", color: "#eab308", dash: "" }
+];
+
+export function getEdgeStyleInfo(styleId) {
+  return INVESTIGATION_EDGE_STYLES.find((s) => s.id === styleId) ?? INVESTIGATION_EDGE_STYLES[0];
+}
 
 export function getClueCategoryInfo(categoryId) {
   return CLUE_CATEGORIES.find((c) => c.id === categoryId) ?? CLUE_CATEGORIES[0];

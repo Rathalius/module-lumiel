@@ -4,6 +4,15 @@
   {{!-- EN-TÊTE & BARRE D'OUTILS --}}
   <header class="lumiel-inv-topbar">
     <div class="lumiel-inv-topbar-left">
+      {{#if activeInv}}
+        <button type="button"
+                class="lumiel-btn lumiel-btn-sm {{#if showLeftDrawer}}is-active-drawer{{/if}}"
+                data-action="toggleLeftDrawer"
+                title="{{localize 'LUMIEL.Investigation.ToggleLeftDrawerHint'}}">
+          <i class="fa-solid fa-table-columns"></i>
+        </button>
+      {{/if}}
+
       <div class="lumiel-inv-picker">
         <i class="fa-solid fa-folder-open"></i>
         {{#if hasInvestigations}}
@@ -43,8 +52,8 @@
       {{/if}}
     </div>
 
-    {{#if activeInv}}
-      <div class="lumiel-inv-mode-switch" role="tablist">
+    <div class="lumiel-inv-mode-switch" role="tablist">
+      {{#if activeInv}}
         {{#if isGM}}
           <button type="button"
                   class="lumiel-tab-btn lumiel-btn-sm {{#if isPlayerMode}}is-active{{/if}}"
@@ -72,8 +81,19 @@
             <i class="fa-solid fa-clock-rotate-left"></i> {{localize "LUMIEL.Investigation.ToggleLogButton"}} ({{totalVisibleLogCount}})
           </button>
         {{/if}}
-      </div>
-    {{/if}}
+      {{/if}}
+      <button type="button"
+              class="lumiel-btn lumiel-btn-sm {{#if isFullscreen}}is-active-tool{{/if}}"
+              data-action="toggleFullscreen"
+              title="{{localize 'LUMIEL.Investigation.ToggleFullscreenHint'}}">
+        <i class="fa-solid {{#if isFullscreen}}fa-compress{{else}}fa-expand{{/if}}"></i>
+        {{#if isFullscreen}}
+          {{localize "LUMIEL.Investigation.WindowedButton"}}
+        {{else}}
+          {{localize "LUMIEL.Investigation.FullscreenButton"}}
+        {{/if}}
+      </button>
+    </div>
   </header>
 
   {{#if activeInv}}
@@ -92,6 +112,7 @@
     {{!-- CORPS 3 ZONES : TIROIR GAUCHE (DOSSIER / COFFRE) / TABLEAU EN LIÈGE UNIQUE / TIROIR DROIT --}}
     <div class="lumiel-inv-workspace">
       {{!-- TIROIR GAUCHE : DOSSIER ACTIF & COFFRE COMMUN INTER-ENQUÊTES --}}
+      {{#if showLeftDrawer}}
       <aside class="lumiel-inv-drawer lumiel-inv-clues-drawer {{#if canEditBoard}}has-dropzone{{/if}}"
              data-lumiel-clue-dropzone
              data-can-drop-doc="{{#if canEditBoard}}1{{else}}0{{/if}}">
@@ -320,6 +341,7 @@
           </div>
         {{/if}}
       </aside>
+      {{/if}}
 
       {{!-- ZONE CENTRALE : BARRE D'OUTILS + TABLEAU EN LIÈGE UNIQUE 2D --}}
       <main class="lumiel-inv-canvas-col">
@@ -328,6 +350,9 @@
             {{#if canEditBoard}}
               <button type="button" class="lumiel-btn lumiel-btn-sm lumiel-btn-kind-summary" data-action="addNode" data-kind="summary">
                 <i class="fa-solid fa-file-lines"></i> + {{localize "LUMIEL.Investigation.AddSummaryButton"}}
+              </button>
+              <button type="button" class="lumiel-btn lumiel-btn-sm lumiel-btn-kind-npc" data-action="createClue" data-category="npc">
+                <i class="fa-solid fa-user-tie"></i> + {{localize "LUMIEL.Investigation.AddNpcButton"}}
               </button>
               <button type="button" class="lumiel-btn lumiel-btn-sm lumiel-btn-kind-suspect" data-action="createClue" data-category="suspect">
                 <i class="fa-solid fa-user-secret"></i> + {{localize "LUMIEL.Investigation.AddSuspectButton"}}
@@ -346,6 +371,14 @@
 
           <div class="lumiel-canvas-view-btns">
             {{#if canEditBoard}}
+              <select class="lumiel-select lumiel-edge-style-select"
+                      data-lumiel-default-edge-style
+                      title="{{localize 'LUMIEL.Investigation.DefaultEdgeStyleHint'}}"
+                      aria-label="{{localize 'LUMIEL.Investigation.DefaultEdgeStyleLabel'}}">
+                {{#each edgeStyleOptions as |st|}}
+                  <option value="{{st.id}}" {{#if st.selected}}selected{{/if}}>{{st.shortLabel}}</option>
+                {{/each}}
+              </select>
               <button type="button"
                       class="lumiel-btn lumiel-btn-sm {{#if selectionMode}}is-active-tool{{/if}}"
                       data-action="toggleSelectionMode"
@@ -398,15 +431,11 @@
             {{!-- Couche SVG des fils rouges d'enquête --}}
             <svg class="lumiel-edges-svg" data-lumiel-edges-svg width="1" height="1" viewBox="0 0 1 1" aria-hidden="false">
               <defs>
-                <marker id="lumiel-arrow-link" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444" />
-                </marker>
-                <marker id="lumiel-arrow-confirmed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
-                </marker>
-                <marker id="lumiel-arrow-contradiction" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
-                </marker>
+                {{#each edgeStyleOptions as |st|}}
+                  <marker id="lumiel-arrow-{{st.id}}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="{{st.color}}" />
+                  </marker>
+                {{/each}}
               </defs>
 
               {{#each boardEdges as |edge|}}
@@ -432,6 +461,7 @@
               {{#each boardEdges as |edge|}}
                 <button type="button"
                         class="lumiel-edge-label {{edge.styleClass}} {{#unless edge.label}}is-empty{{/unless}}"
+                        style="--lumiel-edge-color: {{edge.color}};"
                         data-action="editEdge"
                         data-edge-id="{{edge.id}}"
                         title="{{localize 'LUMIEL.Investigation.EditEdgeHint'}}">
@@ -445,9 +475,9 @@
 
             {{!-- Fiches épinglées sur le tableau unique --}}
             {{#each boardNodes as |node|}}
-              <article class="lumiel-board-node is-kind-{{node.kind}} {{node.verdictClass}} {{#if node.isLinkingSource}}is-linking-source{{/if}} {{#if node.isOfficialClue}}is-official-node{{/if}} {{#if node.isSelected}}is-selected{{/if}}"
+              <article class="lumiel-board-node is-kind-{{node.kind}} {{node.nodeCategoryClass}} {{node.verdictClass}} {{#if node.isPortraitCard}}is-portrait-card{{/if}} {{#if node.hasCustomHeight}}has-custom-height{{/if}} {{#if node.isLinkingSource}}is-linking-source{{/if}} {{#if node.isOfficialClue}}is-official-node{{/if}} {{#if node.isSelected}}is-selected{{/if}}"
                        data-node-id="{{node.id}}"
-                       style="left: {{node.x}}px; top: {{node.y}}px; --lumiel-node-color: {{node.accentColor}};">
+                       style="left: {{node.x}}px; top: {{node.y}}px; {{#if node.width}}width: {{node.width}}px; {{/if}}{{#if node.height}}height: {{node.height}}px; {{/if}}--lumiel-node-color: {{node.accentColor}};">
                 <span class="lumiel-port lumiel-port-in" data-port="in" title="{{localize 'LUMIEL.Investigation.PortInHint'}}"></span>
                 <span class="lumiel-port lumiel-port-out" data-port="out" title="{{localize 'LUMIEL.Investigation.PortOutHint'}}"></span>
 
@@ -487,12 +517,19 @@
                 </header>
 
                 <div class="lumiel-node-body-wrap">
-                  <div class="lumiel-node-title-row">
-                    {{#if node.img}}
-                      <img src="{{node.img}}" alt="" class="lumiel-node-thumb is-polaroid" />
-                    {{/if}}
-                    <strong class="lumiel-node-title">{{node.title}}</strong>
-                  </div>
+                  {{#if node.isPortraitCard}}
+                    <div class="lumiel-node-portrait-frame">
+                      <img src="{{node.img}}" alt="" class="lumiel-node-portrait-img" />
+                    </div>
+                    <strong class="lumiel-node-title lumiel-node-portrait-title">{{node.title}}</strong>
+                  {{else}}
+                    <div class="lumiel-node-title-row">
+                      {{#if node.img}}
+                        <img src="{{node.img}}" alt="" class="lumiel-node-thumb is-polaroid" />
+                      {{/if}}
+                      <strong class="lumiel-node-title">{{node.title}}</strong>
+                    </div>
+                  {{/if}}
 
                   {{#if node.body}}
                     <p class="lumiel-node-text">{{node.body}}</p>
@@ -526,7 +563,7 @@
                   <footer class="lumiel-node-footer">
                     {{#if node.docUuid}}
                       <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="openLinkedDoc" data-doc-uuid="{{node.docUuid}}">
-                        <i class="fa-solid fa-book-open"></i> {{localize "LUMIEL.Investigation.OpenDocShort"}}
+                        <i class="{{node.linkedDocIcon}}"></i> {{node.linkedDocLabel}}
                       </button>
                     {{/if}}
                     {{#if node.canSubmit}}
@@ -551,6 +588,12 @@
                       {{/if}}
                     {{/if}}
                   </footer>
+                {{/if}}
+
+                {{#if ../canEditBoard}}
+                  <span class="lumiel-node-resize-handle"
+                        data-lumiel-resize-handle
+                        title="{{localize 'LUMIEL.Investigation.ResizeNodeHint'}}"></span>
                 {{/if}}
               </article>
             {{/each}}

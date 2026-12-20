@@ -1,6 +1,7 @@
 import {
   MODULE_ID,
   QUERY_INVESTIGATION_MUTATION,
+  INVESTIGATION_EDGE_STYLES,
   getClueCategoryInfo,
   getVerdictTypeInfo
 } from "./constants.mjs";
@@ -11,6 +12,7 @@ const PLAYER_ALLOWED_ACTIONS = new Set([
   "addPlayerNode",
   "updatePlayerNode",
   "movePlayerNodes",
+  "resizePlayerNode",
   "deletePlayerNode",
   "addPlayerEdge",
   "updatePlayerEdge",
@@ -25,7 +27,7 @@ const PLAYER_ALLOWED_ACTIONS = new Set([
 ]);
 
 const VALID_NODE_KINDS = new Set(["summary", "clue", "question", "conclusion"]);
-const VALID_EDGE_STYLES = new Set(["link", "confirmed", "contradiction"]);
+const VALID_EDGE_STYLES = new Set(INVESTIGATION_EDGE_STYLES.map((s) => s.id));
 const VALID_VERDICTS = new Set(["hypothesis", "verified", "revealed", "false_lead"]);
 const MAX_ACTIVITY_LOG = 150;
 
@@ -95,21 +97,24 @@ function getDefaultCoordsForKind(kind) {
 
 function findFirstFreeSlot(nodes, targetX, startY = 85, stepY = 175) {
   const existing = Array.isArray(nodes) ? nodes : [];
-  for (let i = 0; i < 30; i += 1) {
-    const candidateY = startY + i * stepY;
+  for (let i = 0; i < 200; i += 1) {
+    const colOffset = Math.floor(i / 12) * 290;
+    const rowIdx = i % 12;
+    const candidateX = targetX + colOffset;
+    const candidateY = startY + rowIdx * stepY;
     const occupied = existing.some(
-      (n) => Math.abs((n.x ?? 0) - targetX) < 210 && Math.abs((n.y ?? 0) - candidateY) < 130
+      (n) => Math.abs((n.x ?? 0) - candidateX) < 210 && Math.abs((n.y ?? 0) - candidateY) < 130
     );
     if (!occupied) {
       return {
-        x: sanitizeCoord(targetX, 120),
+        x: sanitizeCoord(candidateX, 120),
         y: sanitizeCoord(candidateY, 100)
       };
     }
   }
   return {
-    x: sanitizeCoord(targetX, 120),
-    y: sanitizeCoord(startY + existing.length * 40, startY)
+    x: sanitizeCoord(targetX + Math.floor(existing.length / 12) * 290, 120),
+    y: sanitizeCoord(startY + (existing.length % 12) * 40, startY)
   };
 }
 
@@ -456,7 +461,7 @@ function mutateAddEdge(board, { from, to, label = "", style = "link" }) {
     id: foundry.utils.randomID(8),
     from,
     to,
-    label: String(label ?? "").trim().slice(0, 60),
+    label: String(label ?? "").trim().slice(0, 140),
     style: VALID_EDGE_STYLES.has(style) ? style : "link"
   };
   board.edges.push(edge);
@@ -466,7 +471,7 @@ function mutateAddEdge(board, { from, to, label = "", style = "link" }) {
 function mutateUpdateEdge(board, { edgeId, label, style }) {
   const edge = board.edges.find((e) => e.id === edgeId);
   if (!edge) return null;
-  if (label !== undefined) edge.label = String(label ?? "").trim().slice(0, 60);
+  if (label !== undefined) edge.label = String(label ?? "").trim().slice(0, 140);
   if (style !== undefined && VALID_EDGE_STYLES.has(style)) edge.style = style;
   return edge;
 }
@@ -911,9 +916,15 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           ? data.alsoPlaceOnBoard !== false
           : (clue.revealed && Boolean(data.alsoPlaceOnBoard));
         if (shouldAutoPlace) {
-          const slot = findFirstFreeSlot(inv.playerBoard.nodes, 410);
-          inv.playerBoard.nodes.push(
-            buildNodeFromPayload({ x: slot.x, y: slot.y }, inv.playerBoard, actingUser, clue)
+          const placePayload =
+            data.x !== undefined && data.y !== undefined
+              ? { x: data.x, y: data.y }
+              : data.nearX !== undefined && data.nearY !== undefined
+                ? { nearX: data.nearX, nearY: data.nearY }
+                : { nearX: 410, nearY: 85 };
+          const targetBoard = isActingGM && data.boardTarget === "gm" ? inv.gmBoard : inv.playerBoard;
+          targetBoard.nodes.push(
+            buildNodeFromPayload(placePayload, targetBoard, actingUser, clue)
           );
         }
 
@@ -1089,6 +1100,9 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
         if (data.img !== undefined) {
           node.img = String(data.img ?? "").trim();
         }
+        if (data.docUuid !== undefined) {
+          node.docUuid = String(data.docUuid ?? "").trim();
+        }
         if (data.color !== undefined) node.color = String(data.color ?? "").trim();
         if (boardTarget === "gm" && node.kind === "conclusion") {
           if (data.verdictType !== undefined) node.verdictType = getVerdictTypeInfo(data.verdictType).id;
@@ -1098,11 +1112,12 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           }
         }
 
-        if (linkedClue?.isPlayerCreated) {
+        if (linkedClue && (linkedClue.isPlayerCreated || isActingGM)) {
           linkedClue.title = node.title;
           linkedClue.body = node.body;
           linkedClue.category = node.category;
           linkedClue.img = node.img;
+          linkedClue.docUuid = node.docUuid;
           linkedClue.updatedBy = actingUser?.id ?? "";
           linkedClue.updatedByName = actingUser?.name ?? "";
           linkedClue.updatedAt = Date.now();
@@ -1113,6 +1128,7 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
                 otherNode.body = node.body;
                 otherNode.category = node.category;
                 otherNode.img = node.img;
+                otherNode.docUuid = node.docUuid;
                 otherNode.updatedBy = linkedClue.updatedBy;
                 otherNode.updatedByName = linkedClue.updatedByName;
                 otherNode.updatedAt = linkedClue.updatedAt;
@@ -1159,6 +1175,28 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           visibility: "all"
         });
       }
+      break;
+    }
+
+    case "resizePlayerNode":
+    case "resizeGmNode": {
+      const board = getTargetBoard(inv, action === "resizeGmNode" ? "gm" : "player");
+      const node = board.nodes.find((n) => n.id === data.nodeId);
+      if (!node) return { ok: false, reason: "node-not-found" };
+      if (data.width === null) {
+        delete node.width;
+      } else if (data.width !== undefined) {
+        const w = sanitizeCoord(data.width, null);
+        if (w !== null) node.width = Math.max(200, w);
+      }
+      if (data.height === null) {
+        delete node.height;
+      } else if (data.height !== undefined) {
+        const h = sanitizeCoord(data.height, null);
+        if (h !== null) node.height = Math.max(110, h);
+      }
+      resultExtra.node = node;
+      shouldSave = true;
       break;
     }
 
