@@ -18,6 +18,7 @@ import {
   mutateInvestigation,
   pushInvestigationToAllPlayers
 } from "../investigations.mjs";
+import { routeEdgePath } from "../edge-router.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
@@ -118,6 +119,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
   #justDraggedUntil = 0;
   #cleanupPointerDrag = null;
   #scrollPositions = {};
+  #lastEdgePoints = [];
 
   constructor(options = {}) {
     super(options);
@@ -696,39 +698,33 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       });
     }
 
-    const edgePoints = Array.isArray(extraPoints) ? [...extraPoints] : [];
+    const edgeGroups = Array.from(stageEl.querySelectorAll(".lumiel-edge-group[data-edge-id]"));
+    const edgePairs = new Set(edgeGroups.map((g) => `${g.dataset.from}|${g.dataset.to}`));
+    const edgePoints = [];
 
-    for (const group of stageEl.querySelectorAll(".lumiel-edge-group[data-edge-id]")) {
-      const fromRect = rects.get(group.dataset.from);
-      const toRect = rects.get(group.dataset.to);
-      if (!fromRect || !toRect) continue;
+    for (const group of edgeGroups) {
+      const fromId = group.dataset.from;
+      const toId = group.dataset.to;
+      const hasReverse = edgePairs.has(`${toId}|${fromId}`);
+      const portOffset = hasReverse ? (fromId < toId ? -14 : 14) : 0;
+      const routed = routeEdgePath(fromId, toId, rects, { portOffset });
+      if (!routed) continue;
 
-      const x1 = fromRect.x + fromRect.w;
-      const y1 = fromRect.y + fromRect.h / 2;
-      const x2 = toRect.x;
-      const y2 = toRect.y + toRect.h / 2;
-      const dx = Math.max(55, Math.abs(x2 - x1) * 0.48);
-      const d = this.#buildBezierPath(x1, y1, x2, y2);
-
-      edgePoints.push(
-        { x: x1, y: y1 },
-        { x: x1 + dx, y: y1 },
-        { x: x2 - dx, y: y2 },
-        { x: x2, y: y2 }
-      );
+      edgePoints.push(...routed.boundsPoints);
 
       for (const pathEl of group.querySelectorAll("path")) {
-        pathEl.setAttribute("d", d);
+        pathEl.setAttribute("d", routed.d);
       }
 
       const labelEl = stageEl.querySelector(`.lumiel-edge-label[data-edge-id='${group.dataset.edgeId}']`);
       if (labelEl) {
-        labelEl.style.left = `${Math.round((x1 + x2) / 2)}px`;
-        labelEl.style.top = `${Math.round((y1 + y2) / 2)}px`;
+        labelEl.style.left = `${Math.round(routed.labelX)}px`;
+        labelEl.style.top = `${Math.round(routed.labelY)}px`;
       }
     }
 
-    this.#fitEdgesSvgBounds(edgePoints);
+    this.#lastEdgePoints = edgePoints;
+    this.#fitEdgesSvgBounds(extraPoints.length ? [...edgePoints, ...extraPoints] : edgePoints);
   }
 
   #snapValue(val, snapActive = this.snapToGrid) {
@@ -1143,7 +1139,8 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     const y1 = this.#readNodeCoord(sourceCard, "top", "offsetTop") + (sourceCard.offsetHeight || 130) / 2;
     const expandPreviewBounds = (x2, y2) => {
       const dx = Math.max(55, Math.abs(x2 - x1) * 0.48);
-      this.#redrawAllEdges([
+      this.#fitEdgesSvgBounds([
+        ...this.#lastEdgePoints,
         { x: x1, y: y1 },
         { x: x1 + dx, y: y1 },
         { x: x2 - dx, y: y2 },
@@ -1183,7 +1180,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       hoveredCard?.classList.remove("is-link-target");
       previewEl.hidden = true;
       previewEl.setAttribute("d", "");
-      this.#redrawAllEdges();
+      this.#fitEdgesSvgBounds(this.#lastEdgePoints);
       this.#isInteracting = false;
       this.#cleanupPointerDrag = null;
     };
