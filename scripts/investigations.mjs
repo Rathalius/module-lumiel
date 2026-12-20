@@ -15,14 +15,64 @@ const PLAYER_ALLOWED_ACTIONS = new Set([
   "addPlayerEdge",
   "updatePlayerEdge",
   "deletePlayerEdge",
-  "submitConclusionToGm"
+  "submitConclusionToGm",
+  "upsertPlayerClue",
+  "deletePlayerClue",
+  "upsertVaultItem",
+  "deleteVaultItem",
+  "saveClueToVault",
+  "placeVaultItemOnBoard"
 ]);
 
 const VALID_NODE_KINDS = new Set(["summary", "clue", "question", "conclusion"]);
 const VALID_EDGE_STYLES = new Set(["link", "confirmed", "contradiction"]);
 const VALID_VERDICTS = new Set(["hypothesis", "verified", "revealed", "false_lead"]);
+const MAX_ACTIVITY_LOG = 150;
 
 let mutationQueue = Promise.resolve();
+
+function formatActivityTime(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function getNodeKindLabel(kind) {
+  switch (kind) {
+    case "summary":
+      return "Résumé";
+    case "question":
+      return "Doute / Piste";
+    case "conclusion":
+      return "Hypothèse";
+    default:
+      return "Note / Indice";
+  }
+}
+
+function appendActivityLog(
+  inv,
+  { user = null, actionType = "edit", summary = "", icon = "fa-solid fa-pen", color = "#d97706", visibility = "all" }
+) {
+  if (!inv || !summary) return;
+  if (!Array.isArray(inv.activityLog)) inv.activityLog = [];
+  const now = new Date();
+  inv.activityLog.unshift({
+    id: foundry.utils.randomID(8),
+    timestamp: now.getTime(),
+    timeDisplay: formatActivityTime(now),
+    userId: user?.id ?? game.user?.id ?? "",
+    userName: user?.name ?? game.user?.name ?? "Inconnu",
+    isGM: Boolean(user?.isGM),
+    actionType,
+    summary: String(summary).trim().slice(0, 220),
+    icon,
+    color,
+    visibility: visibility === "gm" ? "gm" : "all"
+  });
+  if (inv.activityLog.length > MAX_ACTIVITY_LOG) {
+    inv.activityLog = inv.activityLog.slice(0, MAX_ACTIVITY_LOG);
+  }
+}
 
 function clampCoord(value, min, max, fallback) {
   const num = Number(value);
@@ -115,6 +165,32 @@ export function getInvestigationById(id) {
 }
 
 /**
+ * Retourne le Coffre commun d'indices, suspects, preuves et documents réutilisables entre enquêtes.
+ * @returns {object[]}
+ */
+export function getInvestigationVault() {
+  try {
+    const raw = game.settings?.get?.(MODULE_ID, "investigationVault");
+    if (!Array.isArray(raw)) return [];
+    return foundry.utils.deepClone(raw);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Retourne les éléments du Coffre commun visibles pour l'utilisateur donné
+ * (les joueurs ne voient que les entrées dont `revealed === true`).
+ * @param {User} [user]
+ * @returns {object[]}
+ */
+export function getVisibleInvestigationVault(user = game.user) {
+  const all = getInvestigationVault();
+  if (user?.isGM) return all;
+  return all.filter((item) => Boolean(item.revealed));
+}
+
+/**
  * Construit un nouveau dossier d'enquête prêt à être sauvegardé.
  * @param {object} [options]
  * @returns {object}
@@ -139,6 +215,7 @@ export function createBlankInvestigation({
     clues: [],
     playerBoard: { nodes: [], edges: [] },
     gmBoard: { nodes: [], edges: [] },
+    activityLog: [],
     createdAt: now,
     updatedAt: now
   };
@@ -479,7 +556,10 @@ function buildNodeFromPayload(data, board, actingUser, clueDoc = null) {
     y: slot.y,
     createdBy: actingUser?.id ?? game.user?.id ?? "",
     createdByName: actingUser?.name ?? game.user?.name ?? "Inconnu",
-    createdAt: Date.now()
+    createdAt: Date.now(),
+    updatedBy: "",
+    updatedByName: "",
+    updatedAt: null
   };
 
   if (kind === "conclusion") {
@@ -515,6 +595,73 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
     return { ok: true, investigation: inv };
   }
 
+  // Actions globales du Coffre commun (indépendantes d'une enquête active)
+  if (action === "upsertVaultItem") {
+    const vault = getInvestigationVault();
+    const catInfo = getClueCategoryInfo(data.category);
+    const existing = data.vaultId ? vault.find((v) => v.id === data.vaultId) : null;
+
+    if (existing) {
+      if (!isActingGM && !existing.isPlayerCreated) {
+        return { ok: false, reason: "official-clue-locked" };
+      }
+      if (data.title !== undefined) existing.title = String(data.title).trim() || existing.title;
+      if (data.body !== undefined) existing.body = String(data.body).trim();
+      if (data.category !== undefined) existing.category = catInfo.id;
+      if (data.img !== undefined) existing.img = String(data.img).trim();
+      if (data.docUuid !== undefined) existing.docUuid = String(data.docUuid).trim();
+      if (isActingGM && data.gmNote !== undefined) existing.gmNote = String(data.gmNote).trim();
+      if (isActingGM && data.revealed !== undefined) existing.revealed = Boolean(data.revealed);
+      existing.updatedBy = actingUser?.id ?? "";
+      existing.updatedByName = actingUser?.name ?? "";
+      existing.updatedAt = Date.now();
+      await game.settings.set(MODULE_ID, "investigationVault", vault);
+      return { ok: true, vaultItem: existing };
+    }
+
+    const vaultItem = {
+      id: foundry.utils.randomID(8),
+      title: String(data.title ?? "").trim() || "Nouvelle fiche",
+      body: String(data.body ?? "").trim(),
+      category: catInfo.id,
+      img: String(data.img ?? "").trim(),
+      docUuid: String(data.docUuid ?? "").trim(),
+      gmNote: isActingGM ? String(data.gmNote ?? "").trim() : "",
+      revealed: isActingGM ? Boolean(data.revealed) : true,
+      isPlayerCreated: !isActingGM,
+      createdBy: actingUser?.id ?? "",
+      createdByName: actingUser?.name ?? "Inconnu",
+      updatedBy: "",
+      updatedByName: "",
+      createdAt: Date.now()
+    };
+    vault.push(vaultItem);
+    await game.settings.set(MODULE_ID, "investigationVault", vault);
+    return { ok: true, vaultItem };
+  }
+
+  if (action === "deleteVaultItem") {
+    const vault = getInvestigationVault();
+    const existing = vault.find((v) => v.id === data.vaultId);
+    if (!existing) return { ok: false, reason: "vault-item-not-found" };
+    if (!isActingGM && !existing.isPlayerCreated) {
+      return { ok: false, reason: "official-clue-locked" };
+    }
+    const nextVault = vault.filter((v) => v.id !== data.vaultId);
+    await game.settings.set(MODULE_ID, "investigationVault", nextVault);
+    return { ok: true, deletedId: data.vaultId };
+  }
+
+  if (action === "toggleVaultItemReveal") {
+    if (!isActingGM) return { ok: false, error: "not-gm" };
+    const vault = getInvestigationVault();
+    const existing = vault.find((v) => v.id === data.vaultId);
+    if (!existing) return { ok: false, reason: "vault-item-not-found" };
+    existing.revealed = data.revealed !== undefined ? Boolean(data.revealed) : !existing.revealed;
+    await game.settings.set(MODULE_ID, "investigationVault", vault);
+    return { ok: true, vaultItem: existing };
+  }
+
   const invIdx = list.findIndex((i) => i.id === data.investigationId);
   if (invIdx < 0) {
     return { ok: false, reason: "investigation-not-found" };
@@ -524,6 +671,7 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
   inv.clues = Array.isArray(inv.clues) ? inv.clues : [];
   inv.playerBoard = ensureBoardStructure(inv.playerBoard);
   inv.gmBoard = ensureBoardStructure(inv.gmBoard);
+  inv.activityLog = Array.isArray(inv.activityLog) ? inv.activityLog : [];
 
   if (!isActingGM && (!inv.visibleToPlayers || inv.allowPlayerEdits === false)) {
     return { ok: false, reason: "locked" };
@@ -551,20 +699,163 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       return { ok: true, deletedId: inv.id };
     }
 
-    case "upsertClue": {
-      const cat = getClueCategoryInfo(data.category).id;
+    case "clearActivityLog": {
+      if (!isActingGM) return { ok: false, error: "not-gm" };
+      inv.activityLog = [];
+      shouldSave = true;
+      break;
+    }
+
+    case "saveClueToVault": {
+      const clue = inv.clues.find((c) => c.id === data.clueId);
+      if (!clue) return { ok: false, reason: "clue-not-found" };
+      if (!isActingGM && !clue.revealed) return { ok: false, reason: "clue-hidden" };
+
+      const vault = getInvestigationVault();
+      const titleLower = String(clue.title ?? "").trim().toLowerCase();
+      const match = vault.find(
+        (v) =>
+          (clue.vaultId && v.id === clue.vaultId) ||
+          (String(v.title ?? "").trim().toLowerCase() === titleLower && v.category === clue.category)
+      );
+
+      if (match) {
+        if (!clue.vaultId) {
+          clue.vaultId = match.id;
+          shouldSave = true;
+        }
+        resultExtra = { alreadyInVault: true, vaultItem: match };
+        break;
+      }
+
+      const vaultItem = {
+        id: foundry.utils.randomID(8),
+        title: clue.title,
+        body: clue.body || "",
+        category: getClueCategoryInfo(clue.category).id,
+        img: clue.img || "",
+        docUuid: clue.docUuid || "",
+        gmNote: isActingGM ? (clue.gmNote || "") : "",
+        revealed: isActingGM ? Boolean(clue.revealed) : true,
+        isPlayerCreated: !isActingGM || Boolean(clue.isPlayerCreated),
+        createdBy: actingUser?.id ?? clue.createdBy ?? "",
+        createdByName: actingUser?.name ?? clue.createdByName ?? "Inconnu",
+        updatedBy: "",
+        updatedByName: "",
+        createdAt: Date.now()
+      };
+      vault.push(vaultItem);
+      await game.settings.set(MODULE_ID, "investigationVault", vault);
+
+      clue.vaultId = vaultItem.id;
+      appendActivityLog(inv, {
+        user: actingUser,
+        actionType: "vault_save",
+        summary: `a archivé « ${clue.title} » dans le Coffre commun`,
+        icon: "fa-solid fa-box-archive",
+        color: "#b45309",
+        visibility: isActingGM && !clue.revealed ? "gm" : "all"
+      });
+      resultExtra = { vaultItem, alreadyInVault: false };
+      shouldSave = true;
+      break;
+    }
+
+    case "placeVaultItemOnBoard": {
+      const boardTarget = isActingGM && data.boardTarget === "gm" ? "gm" : "player";
+      const vault = getInvestigationVault();
+      const vaultItem = vault.find((v) => v.id === data.vaultId);
+      if (!vaultItem) return { ok: false, reason: "vault-item-not-found" };
+      if (!isActingGM && !vaultItem.revealed) return { ok: false, reason: "clue-hidden" };
+
+      let clue = inv.clues.find(
+        (c) =>
+          c.vaultId === vaultItem.id ||
+          (vaultItem.docUuid && c.docUuid === vaultItem.docUuid)
+      ) ?? null;
+
+      if (!clue) {
+        const revealed = boardTarget === "player" ? true : Boolean(vaultItem.revealed);
+        clue = {
+          id: foundry.utils.randomID(8),
+          vaultId: vaultItem.id,
+          title: vaultItem.title,
+          body: vaultItem.body || "",
+          category: getClueCategoryInfo(vaultItem.category).id,
+          img: vaultItem.img || "",
+          docUuid: vaultItem.docUuid || "",
+          gmNote: isActingGM ? (vaultItem.gmNote || "") : "",
+          revealed,
+          revealedAt: revealed ? Date.now() : null,
+          isPlayerCreated: Boolean(vaultItem.isPlayerCreated || !isActingGM),
+          createdBy: actingUser?.id ?? vaultItem.createdBy ?? "",
+          createdByName: actingUser?.name ?? vaultItem.createdByName ?? "Inconnu",
+          updatedBy: "",
+          updatedByName: "",
+          createdAt: Date.now()
+        };
+        inv.clues.push(clue);
+        shouldSave = true;
+      }
+
+      const board = getTargetBoard(inv, boardTarget);
+      const existingNode = board.nodes.find((n) => n.clueId === clue.id);
+      if (existingNode) {
+        if (data.x !== undefined && data.y !== undefined) {
+          existingNode.x = clampCoord(data.x, 20, 2500, existingNode.x);
+          existingNode.y = clampCoord(data.y, 20, 1550, existingNode.y);
+          shouldSave = true;
+        }
+        resultExtra = { existingNodeId: existingNode.id, node: existingNode, clue };
+        break;
+      }
+
+      const node = buildNodeFromPayload(
+        data.x !== undefined && data.y !== undefined ? { x: data.x, y: data.y } : {},
+        board,
+        actingUser,
+        clue
+      );
+      board.nodes.push(node);
+      if (boardTarget === "player") {
+        appendActivityLog(inv, {
+          user: actingUser,
+          actionType: "vault_place",
+          summary: `a épinglé « ${node.title} » depuis le Coffre commun`,
+          icon: "fa-solid fa-box-archive",
+          color: getClueCategoryInfo(clue.category).color,
+          visibility: "all"
+        });
+      }
+      resultExtra = { node, clue };
+      shouldSave = true;
+      break;
+    }
+
+    case "upsertClue":
+    case "upsertPlayerClue": {
+      const isPlayerAction = action === "upsertPlayerClue";
+      const catInfo = getClueCategoryInfo(data.category);
+      const cat = catInfo.id;
       const existing = data.clueId ? inv.clues.find((c) => c.id === data.clueId) : null;
+
       if (existing) {
+        if (isPlayerAction && !isActingGM && !existing.isPlayerCreated) {
+          return { ok: false, reason: "official-clue-locked" };
+        }
         if (data.title !== undefined) existing.title = String(data.title).trim() || existing.title;
         if (data.body !== undefined) existing.body = String(data.body).trim();
         if (data.category !== undefined) existing.category = cat;
         if (data.img !== undefined) existing.img = String(data.img).trim();
         if (data.docUuid !== undefined) existing.docUuid = String(data.docUuid).trim();
-        if (data.gmNote !== undefined) existing.gmNote = String(data.gmNote).trim();
-        if (data.revealed !== undefined) {
+        if (!isPlayerAction && data.gmNote !== undefined) existing.gmNote = String(data.gmNote).trim();
+        if (!isPlayerAction && data.revealed !== undefined) {
           existing.revealed = Boolean(data.revealed);
           if (existing.revealed && !existing.revealedAt) existing.revealedAt = Date.now();
         }
+        existing.updatedBy = actingUser?.id ?? "";
+        existing.updatedByName = actingUser?.name ?? "";
+        existing.updatedAt = Date.now();
 
         for (const board of [inv.playerBoard, inv.gmBoard]) {
           for (const node of board.nodes) {
@@ -574,11 +865,24 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
               node.category = existing.category;
               node.img = existing.img;
               node.docUuid = existing.docUuid;
+              node.updatedBy = existing.updatedBy;
+              node.updatedByName = existing.updatedByName;
+              node.updatedAt = existing.updatedAt;
             }
           }
         }
         resultExtra.clue = existing;
+        const updatedCat = getClueCategoryInfo(existing.category);
+        appendActivityLog(inv, {
+          user: actingUser,
+          actionType: "clue_edit",
+          summary: `a modifié ${updatedCat.label} « ${existing.title} »`,
+          icon: updatedCat.icon,
+          color: updatedCat.color,
+          visibility: existing.revealed || isPlayerAction ? "all" : "gm"
+        });
       } else {
+        const revealed = isPlayerAction ? true : Boolean(data.revealed);
         const clue = {
           id: foundry.utils.randomID(8),
           title: String(data.title ?? "").trim() || "Nouvel Indice",
@@ -586,27 +890,52 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           category: cat,
           img: String(data.img ?? "").trim(),
           docUuid: String(data.docUuid ?? "").trim(),
-          gmNote: String(data.gmNote ?? "").trim(),
-          revealed: Boolean(data.revealed),
-          revealedAt: data.revealed ? Date.now() : null,
+          gmNote: isPlayerAction ? "" : String(data.gmNote ?? "").trim(),
+          revealed,
+          revealedAt: revealed ? Date.now() : null,
+          isPlayerCreated: isPlayerAction && !isActingGM,
+          createdBy: actingUser?.id ?? "",
+          createdByName: actingUser?.name ?? "Inconnu",
+          updatedBy: "",
+          updatedByName: "",
           createdAt: Date.now()
         };
         inv.clues.push(clue);
         resultExtra.clue = clue;
 
-        if (clue.revealed && data.alsoPlaceOnBoard) {
+        const shouldAutoPlace = isPlayerAction
+          ? data.alsoPlaceOnBoard !== false
+          : (clue.revealed && Boolean(data.alsoPlaceOnBoard));
+        if (shouldAutoPlace) {
           const slot = findFirstFreeSlot(inv.playerBoard.nodes, 410);
           inv.playerBoard.nodes.push(
             buildNodeFromPayload({ x: slot.x, y: slot.y }, inv.playerBoard, actingUser, clue)
           );
         }
+
+        appendActivityLog(inv, {
+          user: actingUser,
+          actionType: "clue_add",
+          summary: `a ajouté ${catInfo.label} « ${clue.title} »`,
+          icon: catInfo.icon,
+          color: catInfo.color,
+          visibility: clue.revealed ? "all" : "gm"
+        });
       }
       shouldSave = true;
       break;
     }
 
-    case "deleteClue": {
+    case "deleteClue":
+    case "deletePlayerClue": {
       const clueId = data.clueId;
+      const existing = inv.clues.find((c) => c.id === clueId);
+      if (!existing) return { ok: false, reason: "clue-not-found" };
+      if (action === "deletePlayerClue" && !isActingGM && !existing.isPlayerCreated) {
+        return { ok: false, reason: "official-clue-locked" };
+      }
+
+      const deletedCat = getClueCategoryInfo(existing.category);
       inv.clues = inv.clues.filter((c) => c.id !== clueId);
       for (const board of [inv.playerBoard, inv.gmBoard]) {
         const removedIds = new Set(board.nodes.filter((n) => n.clueId === clueId).map((n) => n.id));
@@ -620,6 +949,14 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           gmNode.expectedClueIds = gmNode.expectedClueIds.filter((id) => id !== clueId);
         }
       }
+      appendActivityLog(inv, {
+        user: actingUser,
+        actionType: "clue_delete",
+        summary: `a supprimé ${deletedCat.label} « ${existing.title} »`,
+        icon: "fa-solid fa-trash",
+        color: "#dc2626",
+        visibility: existing.revealed || action === "deletePlayerClue" ? "all" : "gm"
+      });
       shouldSave = true;
       break;
     }
@@ -629,6 +966,7 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       if (!clue) return { ok: false, reason: "clue-not-found" };
       const nextState = data.revealed !== undefined ? Boolean(data.revealed) : !clue.revealed;
       clue.revealed = nextState;
+      const catInfo = getClueCategoryInfo(clue.category);
       if (nextState) {
         clue.revealedAt = Date.now();
         if (data.alsoPlaceOnBoard && !inv.playerBoard.nodes.some((n) => n.clueId === clue.id)) {
@@ -638,7 +976,6 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           );
         }
         if (inv.visibleToPlayers) {
-          const catInfo = getClueCategoryInfo(clue.category);
           broadcastInvestigationAlert({
             header: "NOUVEL INDICE // ENQUÊTE",
             title: clue.title,
@@ -650,6 +987,16 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           });
         }
       }
+      appendActivityLog(inv, {
+        user: actingUser,
+        actionType: "clue_reveal",
+        summary: nextState
+          ? `a dévoilé ${catInfo.label} « ${clue.title} »`
+          : `a masqué ${catInfo.label} « ${clue.title} »`,
+        icon: nextState ? "fa-solid fa-eye" : "fa-solid fa-eye-slash",
+        color: nextState ? "#059669" : "#9ca3af",
+        visibility: nextState ? "all" : "gm"
+      });
       resultExtra.clue = clue;
       shouldSave = true;
       break;
@@ -690,6 +1037,21 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       }
 
       board.nodes.push(node);
+      if (boardTarget === "player") {
+        const catOrKind = clueDoc
+          ? getClueCategoryInfo(clueDoc.category)
+          : { icon: "fa-solid fa-thumbtack", color: "#d97706" };
+        appendActivityLog(inv, {
+          user: actingUser,
+          actionType: "node_add",
+          summary: clueDoc
+            ? `a épinglé « ${node.title} » sur le tableau`
+            : `a ajouté ${getNodeKindLabel(node.kind)} « ${node.title} »`,
+          icon: catOrKind.icon,
+          color: catOrKind.color,
+          visibility: "all"
+        });
+      }
       resultExtra.node = node;
       shouldSave = true;
       break;
@@ -702,7 +1064,12 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       const node = board.nodes.find((n) => n.id === data.nodeId);
       if (!node) return { ok: false, reason: "node-not-found" };
 
-      const isLockedOfficial = boardTarget === "player" && !isActingGM && (node.clueId || node.gmConclusionId);
+      const linkedClue = node.clueId ? inv.clues.find((c) => c.id === node.clueId) ?? null : null;
+      const isLockedOfficial =
+        boardTarget === "player" &&
+        !isActingGM &&
+        (Boolean(node.gmConclusionId) || (Boolean(node.clueId) && !linkedClue?.isPlayerCreated));
+
       if (isLockedOfficial) {
         if (data.playerNotes !== undefined) node.playerNotes = String(data.playerNotes ?? "").trim();
       } else {
@@ -712,6 +1079,12 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
         if (data.kind !== undefined && VALID_NODE_KINDS.has(data.kind) && !node.clueId) {
           node.kind = data.kind;
         }
+        if (data.category !== undefined) {
+          node.category = getClueCategoryInfo(data.category).id;
+        }
+        if (data.img !== undefined) {
+          node.img = String(data.img ?? "").trim();
+        }
         if (data.color !== undefined) node.color = String(data.color ?? "").trim();
         if (boardTarget === "gm" && node.kind === "conclusion") {
           if (data.verdictType !== undefined) node.verdictType = getVerdictTypeInfo(data.verdictType).id;
@@ -720,10 +1093,49 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
             node.minMatchCount = Math.max(1, Number(data.minMatchCount || 2));
           }
         }
+
+        if (linkedClue?.isPlayerCreated) {
+          linkedClue.title = node.title;
+          linkedClue.body = node.body;
+          linkedClue.category = node.category;
+          linkedClue.img = node.img;
+          linkedClue.updatedBy = actingUser?.id ?? "";
+          linkedClue.updatedByName = actingUser?.name ?? "";
+          linkedClue.updatedAt = Date.now();
+          for (const otherBoard of [inv.playerBoard, inv.gmBoard]) {
+            for (const otherNode of otherBoard.nodes) {
+              if (otherNode.clueId === linkedClue.id && otherNode.id !== node.id) {
+                otherNode.title = node.title;
+                otherNode.body = node.body;
+                otherNode.category = node.category;
+                otherNode.img = node.img;
+                otherNode.updatedBy = linkedClue.updatedBy;
+                otherNode.updatedByName = linkedClue.updatedByName;
+                otherNode.updatedAt = linkedClue.updatedAt;
+              }
+            }
+          }
+        }
       }
 
       if (data.x !== undefined) node.x = clampCoord(data.x, 20, 2500, node.x);
       if (data.y !== undefined) node.y = clampCoord(data.y, 20, 1550, node.y);
+      node.updatedBy = actingUser?.id ?? "";
+      node.updatedByName = actingUser?.name ?? "";
+      node.updatedAt = Date.now();
+
+      if (boardTarget === "player") {
+        appendActivityLog(inv, {
+          user: actingUser,
+          actionType: "node_edit",
+          summary: isLockedOfficial
+            ? `a annoté « ${node.title} »`
+            : `a modifié « ${node.title} »`,
+          icon: isLockedOfficial ? "fa-solid fa-pen-fancy" : "fa-solid fa-pen",
+          color: "#d97706",
+          visibility: "all"
+        });
+      }
       resultExtra.node = node;
       shouldSave = true;
       break;
@@ -733,6 +1145,16 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
     case "moveGmNodes": {
       const board = getTargetBoard(inv, action === "moveGmNodes" ? "gm" : "player");
       shouldSave = mutateMoveNodes(board, data.moves);
+      if (shouldSave && action === "movePlayerNodes" && data.reason === "autoLayout") {
+        appendActivityLog(inv, {
+          user: actingUser,
+          actionType: "layout",
+          summary: "a réorganisé le tableau (G → D)",
+          icon: "fa-solid fa-arrow-right-long",
+          color: "#38bdf8",
+          visibility: "all"
+        });
+      }
       break;
     }
 
@@ -745,15 +1167,42 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       if (boardTarget === "player" && !isActingGM && node.gmConclusionId) {
         return { ok: false, reason: "locked-conclusion" };
       }
+      const deletedTitle = node.title;
+      const wasClue = Boolean(node.clueId);
       shouldSave = mutateDeleteNode(board, data.nodeId);
+      if (shouldSave && boardTarget === "player") {
+        appendActivityLog(inv, {
+          user: actingUser,
+          actionType: "node_delete",
+          summary: wasClue
+            ? `a retiré « ${deletedTitle} » du tableau`
+            : `a supprimé « ${deletedTitle} »`,
+          icon: "fa-solid fa-xmark",
+          color: "#dc2626",
+          visibility: "all"
+        });
+      }
       break;
     }
 
     case "addPlayerEdge":
     case "addGmEdge": {
-      const board = getTargetBoard(inv, action === "addGmEdge" ? "gm" : "player");
+      const boardTarget = action === "addGmEdge" ? "gm" : "player";
+      const board = getTargetBoard(inv, boardTarget);
       const edge = mutateAddEdge(board, data);
       if (!edge) return { ok: false, reason: "invalid-edge" };
+      if (boardTarget === "player") {
+        const fromNode = board.nodes.find((n) => n.id === edge.from);
+        const toNode = board.nodes.find((n) => n.id === edge.to);
+        appendActivityLog(inv, {
+          user: actingUser,
+          actionType: "edge_add",
+          summary: `a relié « ${fromNode?.title || "?"} » → « ${toNode?.title || "?"} »`,
+          icon: "fa-solid fa-link",
+          color: "#dc2626",
+          visibility: "all"
+        });
+      }
       resultExtra.edge = edge;
       shouldSave = true;
       break;
@@ -761,9 +1210,22 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
 
     case "updatePlayerEdge":
     case "updateGmEdge": {
-      const board = getTargetBoard(inv, action === "updateGmEdge" ? "gm" : "player");
+      const boardTarget = action === "updateGmEdge" ? "gm" : "player";
+      const board = getTargetBoard(inv, boardTarget);
       const edge = mutateUpdateEdge(board, data);
       if (!edge) return { ok: false, reason: "edge-not-found" };
+      if (boardTarget === "player") {
+        const fromNode = board.nodes.find((n) => n.id === edge.from);
+        const toNode = board.nodes.find((n) => n.id === edge.to);
+        appendActivityLog(inv, {
+          user: actingUser,
+          actionType: "edge_edit",
+          summary: `a modifié le lien « ${fromNode?.title || "?"} » → « ${toNode?.title || "?"} »${edge.label ? ` (${edge.label})` : ""}`,
+          icon: "fa-solid fa-tag",
+          color: "#d97706",
+          visibility: "all"
+        });
+      }
       resultExtra.edge = edge;
       shouldSave = true;
       break;
@@ -771,8 +1233,22 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
 
     case "deletePlayerEdge":
     case "deleteGmEdge": {
-      const board = getTargetBoard(inv, action === "deleteGmEdge" ? "gm" : "player");
+      const boardTarget = action === "deleteGmEdge" ? "gm" : "player";
+      const board = getTargetBoard(inv, boardTarget);
+      const existingEdge = board.edges.find((e) => e.id === data.edgeId);
+      const fromNode = existingEdge ? board.nodes.find((n) => n.id === existingEdge.from) : null;
+      const toNode = existingEdge ? board.nodes.find((n) => n.id === existingEdge.to) : null;
       shouldSave = mutateDeleteEdge(board, data.edgeId);
+      if (shouldSave && boardTarget === "player" && existingEdge) {
+        appendActivityLog(inv, {
+          user: actingUser,
+          actionType: "edge_delete",
+          summary: `a coupé le lien « ${fromNode?.title || "?"} » → « ${toNode?.title || "?"} »`,
+          icon: "fa-solid fa-scissors",
+          color: "#dc2626",
+          visibility: "all"
+        });
+      }
       break;
     }
 
@@ -781,6 +1257,14 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       if (!node) return { ok: false, reason: "node-not-found" };
       node.submittedAt = Date.now();
       node.submittedBy = actingUser?.name ?? "Joueur";
+      appendActivityLog(inv, {
+        user: actingUser,
+        actionType: "conclusion_submit",
+        summary: `a soumis l'hypothèse « ${node.title} » au MJ`,
+        icon: "fa-solid fa-paper-plane",
+        color: "#7c3aed",
+        visibility: "all"
+      });
       shouldSave = true;
 
       const hotConclusions = (inv.gmBoard.nodes ?? [])
@@ -825,6 +1309,15 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       node.verdict = verdict;
       if (data.verdictBadge !== undefined) node.verdictBadge = String(data.verdictBadge).trim();
       if (data.gmNote !== undefined) node.gmNote = String(data.gmNote).trim();
+      const verdictText = verdict === "verified" ? "validé" : verdict === "false_lead" ? "marqué fausse piste" : "remis en hypothèse";
+      appendActivityLog(inv, {
+        user: actingUser,
+        actionType: "conclusion_verdict",
+        summary: `a ${verdictText} « ${node.title} »`,
+        icon: verdict === "verified" ? "fa-solid fa-check-double" : verdict === "false_lead" ? "fa-solid fa-triangle-exclamation" : "fa-solid fa-gavel",
+        color: verdict === "verified" ? "#059669" : verdict === "false_lead" ? "#dc2626" : "#7c3aed",
+        visibility: "all"
+      });
       shouldSave = true;
 
       if ((verdict === "verified" || verdict === "false_lead") && data.notify !== false) {
@@ -891,6 +1384,9 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
         playerNode.verdictBadge = verdictInfo.label;
         playerNode.gmConclusionId = gmNode.id;
         playerNode.color = verdictInfo.color;
+        playerNode.updatedBy = actingUser?.id ?? "";
+        playerNode.updatedByName = actingUser?.name ?? "MJ";
+        playerNode.updatedAt = Date.now();
       } else {
         const slot = findFirstFreeSlot(inv.playerBoard.nodes, 840, 100);
         playerNode = {
@@ -907,8 +1403,11 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           x: slot.x,
           y: slot.y,
           createdBy: actingUser?.id ?? game.user?.id ?? "",
-          createdByName: "SYSTÈME // MJ",
+          createdByName: "Officiel MJ",
           createdAt: Date.now(),
+          updatedBy: "",
+          updatedByName: "",
+          updatedAt: null,
           verdict: targetVerdict,
           verdictBadge: verdictInfo.label,
           gmNote: "",
@@ -938,6 +1437,15 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           });
         }
       }
+
+      appendActivityLog(inv, {
+        user: actingUser,
+        actionType: "conclusion_reveal",
+        summary: `a dévoilé la conclusion « ${gmNode.title} »`,
+        icon: "fa-solid fa-bullhorn",
+        color: verdictInfo.color,
+        visibility: "all"
+      });
 
       if (inv.visibleToPlayers) {
         const isFalseLead = gmNode.verdictType === "false_lead";
@@ -996,6 +1504,14 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
         }
       }
       gmNode.revealedPlayerNodeId = null;
+      appendActivityLog(inv, {
+        user: actingUser,
+        actionType: "conclusion_reveal",
+        summary: `a remasqué la conclusion « ${gmNode.title} »`,
+        icon: "fa-solid fa-eye-slash",
+        color: "#9ca3af",
+        visibility: "gm"
+      });
       shouldSave = true;
       break;
     }

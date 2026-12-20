@@ -44,6 +44,7 @@ import {
 import {
   registerInvestigationQueries,
   getInvestigations,
+  getInvestigationVault,
   pushInvestigationToAllPlayers
 } from "./investigations.mjs";
 import { StatusWindowApp } from "./apps/status-window.mjs";
@@ -152,6 +153,13 @@ Hooks.once("init", () => {
     default: []
   });
 
+  game.settings.register(MODULE_ID, "investigationVault", {
+    scope: "world",
+    config: false,
+    type: Array,
+    default: []
+  });
+
   game.settings.register(MODULE_ID, "discoveredClassesCache", {
     scope: "world",
     config: false,
@@ -245,6 +253,7 @@ Hooks.once("setup", () => {
         InvestigationBoardApp.open(investigationId, options),
       pushInvestigationToAllPlayers,
       getInvestigations,
+      getInvestigationVault,
       sendSystemMessage,
       sendPlayerMessageToAdmin,
       showSystemMessage: (payload) => SystemMessageApp.show(payload),

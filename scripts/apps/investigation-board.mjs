@@ -8,6 +8,8 @@ import {
 import {
   getVisibleInvestigations,
   getInvestigationById,
+  getInvestigationVault,
+  getVisibleInvestigationVault,
   getExpectedClueIdsForGmConclusion,
   computeConclusionConcordance,
   computeLeftToRightLayout,
@@ -17,30 +19,32 @@ import {
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
+const SNAP_GRID_SIZE = 20;
+
 const NODE_KIND_META = {
-  summary: { label: "RÉSUMÉ", icon: "fa-solid fa-file-lines", color: "#00e5ff" },
-  clue: { label: "INDICE", icon: "fa-solid fa-note-sticky", color: "#fbbf24" },
-  question: { label: "PISTE / DOUTE", icon: "fa-solid fa-circle-question", color: "#ff3b9a" },
-  conclusion: { label: "HYPOTHÈSE", icon: "fa-solid fa-diagram-next", color: "#a855f7" }
+  summary: { label: "RÉSUMÉ", icon: "fa-solid fa-file-lines", color: "#1d4ed8" },
+  clue: { label: "INDICE", icon: "fa-solid fa-note-sticky", color: "#b45309" },
+  question: { label: "PISTE / DOUTE", icon: "fa-solid fa-circle-question", color: "#d97706" },
+  conclusion: { label: "HYPOTHÈSE", icon: "fa-solid fa-diagram-next", color: "#7c3aed" }
 };
 
 const PLAYER_VERDICT_META = {
-  hypothesis: { label: "Hypothèse", css: "is-verdict-hypothesis", color: "#a855f7" },
-  verified: { label: "Validée", css: "is-verdict-verified", color: "#34d399" },
-  revealed: { label: "Dévoilée", css: "is-verdict-revealed", color: "#00e5ff" },
-  false_lead: { label: "Fausse piste", css: "is-verdict-false-lead", color: "#fb7185" }
+  hypothesis: { label: "Hypothèse", css: "is-verdict-hypothesis", color: "#7c3aed" },
+  verified: { label: "Validée", css: "is-verdict-verified", color: "#059669" },
+  revealed: { label: "Dévoilée", css: "is-verdict-revealed", color: "#c28816" },
+  false_lead: { label: "Fausse piste", css: "is-verdict-false-lead", color: "#dc2626" }
 };
 
 const EDGE_STYLE_META = {
-  link: { label: "Lien logique", css: "is-link" },
+  link: { label: "Fil rouge (Lien logique)", css: "is-link" },
   confirmed: { label: "Preuve confirmée", css: "is-confirmed" },
   contradiction: { label: "Contradiction / Fausse piste", css: "is-contradiction" }
 };
 
 /**
- * Tableau d'enquête / Carte mentale collaborative inspirée de Silver Palace.
- * Offre un tableau partagé gauche -> droite pour les joueurs et un espace
- * secret complet (indices cachés, cheminement A -> B, concordance souple) pour le MJ.
+ * Tableau d'enquête en liège collaboratif inspiré de Silver Palace.
+ * Offre un tableau partagé gauche -> droite pour les joueurs (avec création
+ * libre d'indices/suspects et journal d'activité) et un espace secret pour le MJ.
  */
 export class InvestigationBoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
@@ -49,12 +53,12 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     tag: "div",
     window: {
       title: "LUMIEL.Investigation.WindowTitle",
-      icon: "fa-solid fa-magnifying-glass-chart",
+      icon: "fa-solid fa-thumbtack",
       resizable: true
     },
     position: {
-      width: 1180,
-      height: 760
+      width: 1220,
+      height: 770
     },
     actions: {
       createInvestigation: InvestigationBoardApp.#onCreateInvestigation,
@@ -62,13 +66,25 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       pushInvestigationAll: InvestigationBoardApp.#onPushInvestigationAll,
       togglePlayerVisibility: InvestigationBoardApp.#onTogglePlayerVisibility,
       switchBoardMode: InvestigationBoardApp.#onSwitchBoardMode,
-      toggleGmDrawer: InvestigationBoardApp.#onToggleGmDrawer,
+      toggleRightDrawer: InvestigationBoardApp.#onToggleRightDrawer,
+      switchRightDrawerTab: InvestigationBoardApp.#onSwitchRightDrawerTab,
+      switchLeftDrawerTab: InvestigationBoardApp.#onSwitchLeftDrawerTab,
+      clearActivityLog: InvestigationBoardApp.#onClearActivityLog,
       filterClueCategory: InvestigationBoardApp.#onFilterClueCategory,
       createClue: InvestigationBoardApp.#onCreateClue,
       editClue: InvestigationBoardApp.#onEditClue,
       toggleClueReveal: InvestigationBoardApp.#onToggleClueReveal,
       deleteClue: InvestigationBoardApp.#onDeleteClue,
       placeClueOnBoard: InvestigationBoardApp.#onPlaceClueOnBoard,
+      saveClueToVault: InvestigationBoardApp.#onSaveClueToVault,
+      createVaultItem: InvestigationBoardApp.#onCreateVaultItem,
+      editVaultItem: InvestigationBoardApp.#onEditVaultItem,
+      deleteVaultItem: InvestigationBoardApp.#onDeleteVaultItem,
+      toggleVaultItemReveal: InvestigationBoardApp.#onToggleVaultItemReveal,
+      placeVaultItemOnBoard: InvestigationBoardApp.#onPlaceVaultItemOnBoard,
+      toggleSelectionMode: InvestigationBoardApp.#onToggleSelectionMode,
+      clearSelection: InvestigationBoardApp.#onClearSelection,
+      toggleSnapToGrid: InvestigationBoardApp.#onToggleSnapToGrid,
       openLinkedDoc: InvestigationBoardApp.#onOpenLinkedDoc,
       addNode: InvestigationBoardApp.#onAddNode,
       editNode: InvestigationBoardApp.#onEditNode,
@@ -107,7 +123,13 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     this.boardMode = game.user?.isGM && options.boardMode === "gm" ? "gm" : "player";
     this.viewport = { x: 30, y: 20, scale: 1 };
     this.linkingFromNodeId = null;
-    this.showGmDrawer = Boolean(game.user?.isGM);
+    this.showRightDrawer = Boolean(game.user?.isGM);
+    this.rightDrawerTab = game.user?.isGM ? "conclusions" : "log";
+    this.leftDrawerTab = "case";
+    this.selectedNodeIds = new Set();
+    this.selectionMode = false;
+    this.snapToGrid = true;
+    this.logAuthorFilter = "";
     this.clueCategoryFilter = "all";
 
     this.#debouncedRender = foundry.utils.debounce(() => {
@@ -224,29 +246,38 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
         }
       : null;
 
-    // Filtre anti-spoilers strict sur les indices
+    // Filtre anti-spoilers strict sur les indices du dossier et du Coffre commun
     const visibleCluesRaw = activeRaw
       ? (isGM ? (activeRaw.clues ?? []) : (activeRaw.clues ?? []).filter((c) => Boolean(c.revealed)))
       : [];
+    const visibleVaultRaw = getVisibleInvestigationVault(game.user);
+    const visibleVaultIdSet = new Set(visibleVaultRaw.map((v) => v.id));
+
+    const isVaultDrawerTab = this.leftDrawerTab === "vault";
+    const isCaseDrawerTab = !isVaultDrawerTab;
 
     const activeBoard = activeRaw
       ? (isGmMode ? activeRaw.gmBoard : activeRaw.playerBoard) ?? { nodes: [], edges: [] }
       : { nodes: [], edges: [] };
 
+    const validNodeIds = new Set((activeBoard.nodes ?? []).map((n) => n.id));
+    this.selectedNodeIds = new Set(Array.from(this.selectedNodeIds).filter((id) => validNodeIds.has(id)));
+
     const placedClueIds = new Set(
       (activeBoard.nodes ?? []).filter((n) => n.clueId).map((n) => n.clueId)
     );
 
+    const filterSource = isVaultDrawerTab ? visibleVaultRaw : visibleCluesRaw;
     const categoryFilters = [
       {
         id: "all",
-        shortLabel: `Tous (${visibleCluesRaw.length})`,
+        shortLabel: `Tous (${filterSource.length})`,
         icon: "",
         color: "#00e5ff",
         active: this.clueCategoryFilter === "all"
       },
       ...CLUE_CATEGORIES.map((cat) => {
-        const count = visibleCluesRaw.filter((c) => c.category === cat.id).length;
+        const count = filterSource.filter((c) => c.category === cat.id).length;
         return {
           id: cat.id,
           shortLabel: `${cat.label.split(" ")[0]} (${count})`,
@@ -257,10 +288,16 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       })
     ];
 
+    const clueById = new Map((activeRaw?.clues ?? []).map((c) => [c.id, c]));
+
     const clues = visibleCluesRaw
       .filter((c) => this.clueCategoryFilter === "all" || c.category === this.clueCategoryFilter)
       .map((c) => {
         const catInfo = getClueCategoryInfo(c.category);
+        const isPlayerCreated = Boolean(c.isPlayerCreated);
+        const sourceBadge = isPlayerCreated
+          ? (c.createdByName || "Joueur")
+          : game.i18n.localize("LUMIEL.Investigation.SourceOfficialGm");
         return {
           id: c.id,
           title: c.title,
@@ -270,14 +307,53 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
           img: c.img || "",
           docUuid: c.docUuid || "",
           revealed: Boolean(c.revealed),
+          isPlayerCreated,
+          createdByName: c.createdByName || "",
+          sourceBadge,
+          inVault: Boolean(c.vaultId && visibleVaultIdSet.has(c.vaultId)),
+          canEditClue: Boolean(isGM || (canEditBoard && isPlayerCreated)),
+          canDeleteClue: Boolean(isGM || (canEditBoard && isPlayerCreated)),
           isPlacedOnActiveBoard: placedClueIds.has(c.id),
           ...(isGM ? { gmNote: c.gmNote || "" } : {})
         };
       });
 
+    const vaultItems = visibleVaultRaw
+      .filter((v) => this.clueCategoryFilter === "all" || v.category === this.clueCategoryFilter)
+      .map((v) => {
+        const catInfo = getClueCategoryInfo(v.category);
+        const isPlayerCreated = Boolean(v.isPlayerCreated);
+        const sourceBadge = isPlayerCreated
+          ? (v.createdByName || "Joueur")
+          : game.i18n.localize("LUMIEL.Investigation.SourceOfficialGm");
+        const isPlacedInCase = Boolean(
+          activeRaw?.clues?.some(
+            (c) => (c.vaultId === v.id || (v.docUuid && c.docUuid === v.docUuid)) && placedClueIds.has(c.id)
+          )
+        );
+        return {
+          id: v.id,
+          title: v.title,
+          body: v.body || "",
+          category: catInfo.id,
+          categoryInfo: catInfo,
+          img: v.img || "",
+          docUuid: v.docUuid || "",
+          revealed: Boolean(v.revealed),
+          isPlayerCreated,
+          createdByName: v.createdByName || "",
+          sourceBadge,
+          canEditVaultItem: Boolean(isGM || (canEditBoard && isPlayerCreated)),
+          canDeleteVaultItem: Boolean(isGM || (canEditBoard && isPlayerCreated)),
+          isPlacedInCase,
+          ...(isGM ? { gmNote: v.gmNote || "" } : {})
+        };
+      });
+
     const boardNodes = (activeBoard.nodes ?? []).map((n) => {
       const kindMeta = NODE_KIND_META[n.kind] ?? NODE_KIND_META.clue;
-      const catInfo = n.clueId ? getClueCategoryInfo(n.category) : null;
+      const linkedClue = n.clueId ? (clueById.get(n.clueId) ?? null) : null;
+      const catInfo = (n.clueId || n.kind === "clue") ? getClueCategoryInfo(n.category) : null;
       let verdictClass = "";
       let verdictBadgeLabel = "";
       let accentColor = n.color || catInfo?.color || kindMeta.color;
@@ -298,11 +374,15 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
         }
       }
 
+      const isOfficialClue = Boolean(n.clueId && !linkedClue?.isPlayerCreated);
+      const isPlayerClue = Boolean(n.clueId && linkedClue?.isPlayerCreated);
       const canDelete = canEditBoard && (isGM || !n.gmConclusionId);
       const canSubmit = !isGmMode && n.kind === "conclusion" && n.verdict === "hypothesis" && !n.gmConclusionId && canEditBoard;
       const canValidate = isGM && !isGmMode && n.kind === "conclusion";
       const canRevealFromNode = isGM && isGmMode && n.kind === "conclusion";
       const hasFooterActions = Boolean(n.docUuid || canSubmit || canValidate || canRevealFromNode);
+      const createdByName = n.createdByName || "";
+      const updatedByName = (n.updatedByName && n.updatedByName !== createdByName) ? n.updatedByName : "";
 
       return {
         id: n.id,
@@ -320,10 +400,16 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
         y: Number(n.y ?? 80),
         verdictClass,
         verdictBadgeLabel,
+        isOfficialClue,
+        isPlayerClue,
+        createdByName,
+        updatedByName,
+        hasAuthorMeta: Boolean(createdByName),
         isSubmitted: Boolean(!isGmMode && n.submittedAt && n.verdict === "hypothesis"),
         concordance,
         isRevealedToPlayers: Boolean(n.revealedToPlayers),
         isLinkingSource: this.linkingFromNodeId === n.id,
+        isSelected: this.selectedNodeIds.has(n.id),
         canDelete,
         canSubmit,
         canValidate,
@@ -344,7 +430,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       };
     });
 
-    // Tiroir droit : réservé exclusivement au MJ
+    // Tiroir droit : Conclusions MJ (MJ uniquement) + Journal d'activité (anti-spoilers)
     const gmConclusionsSummary = isGM && activeRaw
       ? (activeRaw.gmBoard?.nodes ?? [])
           .filter((n) => n.kind === "conclusion")
@@ -373,6 +459,24 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
           })
       : [];
 
+    const rawLog = Array.isArray(activeRaw?.activityLog) ? activeRaw.activityLog : [];
+    const visibleLog = isGM ? rawLog : rawLog.filter((entry) => entry.visibility !== "gm");
+    const uniqueAuthors = Array.from(
+      new Set(visibleLog.map((entry) => entry.userName).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b, "fr"));
+    const logAuthorOptions = uniqueAuthors.map((name) => ({
+      name,
+      selected: name === this.logAuthorFilter
+    }));
+    const activityLog = visibleLog
+      .filter((entry) => !this.logAuthorFilter || entry.userName === this.logAuthorFilter)
+      .map((entry) => ({
+        ...entry,
+        isGmOnly: Boolean(isGM && entry.visibility === "gm")
+      }));
+
+    const effectiveRightTab = isGM ? (this.rightDrawerTab === "log" ? "log" : "conclusions") : "log";
+
     return {
       isGM,
       hasInvestigations: visibleInvestigations.length > 0,
@@ -380,23 +484,42 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       activeInv,
       isGmMode,
       isPlayerMode: !isGmMode,
-      showGmDrawer: Boolean(isGM && this.showGmDrawer && activeInv),
+      leftDrawerTab: this.leftDrawerTab,
+      isCaseDrawerTab,
+      isVaultDrawerTab,
+      showRightDrawer: Boolean(this.showRightDrawer && activeInv),
+      isConclusionsDrawerTab: Boolean(isGM && effectiveRightTab === "conclusions"),
+      isLogDrawerTab: effectiveRightTab === "log",
       canEditBoard,
       categoryFilters,
       clues,
+      vaultItems,
+      totalCaseCluesCount: visibleCluesRaw.length,
+      totalVaultCount: visibleVaultRaw.length,
       boardNodes,
       boardEdges,
       isLinkingMode: Boolean(this.linkingFromNodeId),
+      selectionMode: this.selectionMode,
+      snapToGrid: this.snapToGrid,
+      selectedCount: this.selectedNodeIds.size,
+      hasMultiSelection: this.selectedNodeIds.size > 0,
       zoomPercent: Math.round(this.viewport.scale * 100),
       gmConclusionsSummary,
-      playerConclusionsList
+      playerConclusionsList,
+      activityLog,
+      totalVisibleLogCount: visibleLog.length,
+      logAuthorOptions,
+      hasAnyLog: visibleLog.length > 0
     };
   }
 
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
     const id = Hooks.on("updateSetting", (setting) => {
-      if (setting?.key === `${MODULE_ID}.investigations`) {
+      if (
+        setting?.key === `${MODULE_ID}.investigations` ||
+        setting?.key === `${MODULE_ID}.investigationVault`
+      ) {
         this.#debouncedRender?.();
       }
     });
@@ -486,6 +609,21 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     }
   }
 
+  #snapValue(val, snapActive = this.snapToGrid) {
+    return snapActive ? Math.round(val / SNAP_GRID_SIZE) * SNAP_GRID_SIZE : Math.round(val);
+  }
+
+  #syncSelectionUI() {
+    if (!this.element) return;
+    for (const nodeEl of this.element.querySelectorAll(".lumiel-board-node[data-node-id]")) {
+      nodeEl.classList.toggle("is-selected", this.selectedNodeIds.has(nodeEl.dataset.nodeId));
+    }
+    const barEl = this.element.querySelector("[data-lumiel-selection-bar]");
+    const countEl = this.element.querySelector("[data-lumiel-selection-count]");
+    if (barEl) barEl.hidden = this.selectedNodeIds.size === 0;
+    if (countEl) countEl.textContent = String(this.selectedNodeIds.size);
+  }
+
   #bindSelectAndDnD() {
     const invSelect = this.element?.querySelector("select[data-lumiel-investigation-select]");
     if (invSelect && !invSelect.dataset.lumielBound) {
@@ -493,11 +631,22 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       invSelect.addEventListener("change", () => {
         this.investigationId = invSelect.value || null;
         this.linkingFromNodeId = null;
+        this.selectedNodeIds.clear();
+        this.logAuthorFilter = "";
         this.#safeRender(false);
       });
     }
 
-    // Drag d'une carte d'indice vers le canvas
+    const logAuthorSelect = this.element?.querySelector("select[data-lumiel-log-author-filter]");
+    if (logAuthorSelect && !logAuthorSelect.dataset.lumielBound) {
+      logAuthorSelect.dataset.lumielBound = "1";
+      logAuthorSelect.addEventListener("change", () => {
+        this.logAuthorFilter = logAuthorSelect.value || "";
+        this.#safeRender(false);
+      });
+    }
+
+    // Drag d'une carte d'indice du dossier actif vers le canvas
     for (const card of this.element?.querySelectorAll(".lumiel-clue-card[data-clue-id]") ?? []) {
       if (card.dataset.lumielDragBound) continue;
       card.dataset.lumielDragBound = "1";
@@ -510,7 +659,20 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       });
     }
 
-    // Drop sur le canvas (indices du tiroir)
+    // Drag d'une fiche du Coffre commun inter-enquêtes vers le canvas
+    for (const card of this.element?.querySelectorAll(".lumiel-vault-card[data-vault-id]") ?? []) {
+      if (card.dataset.lumielDragBound) continue;
+      card.dataset.lumielDragBound = "1";
+      card.addEventListener("dragstart", (event) => {
+        const vaultId = card.dataset.vaultId;
+        if (!vaultId || !event.dataTransfer) return;
+        event.dataTransfer.effectAllowed = "copy";
+        event.dataTransfer.setData("application/x-lumiel-vault", vaultId);
+        event.dataTransfer.setData("text/plain", JSON.stringify({ lumielVaultId: vaultId }));
+      });
+    }
+
+    // Drop sur le canvas (indices du dossier OU fiches du Coffre commun)
     const viewportEl = this.element?.querySelector("[data-lumiel-board-viewport]");
     if (viewportEl && !viewportEl.dataset.lumielDropBound) {
       viewportEl.dataset.lumielDropBound = "1";
@@ -527,34 +689,52 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
         if (viewportEl.dataset.canEdit !== "1" || !this.investigationId) return;
 
         let clueId = event.dataTransfer?.getData("application/x-lumiel-clue") || "";
-        if (!clueId) {
+        let vaultId = event.dataTransfer?.getData("application/x-lumiel-vault") || "";
+        if (!clueId && !vaultId) {
           try {
             const parsed = JSON.parse(event.dataTransfer?.getData("text/plain") || "{}");
             if (parsed.lumielClueId) clueId = parsed.lumielClueId;
+            if (parsed.lumielVaultId) vaultId = parsed.lumielVaultId;
           } catch {
             // ignore non-JSON text drops
           }
         }
-        if (!clueId) return;
+        if (!clueId && !vaultId) return;
 
         event.preventDefault();
         const pt = this.#clientToStage(event.clientX, event.clientY);
-        const action = game.user?.isGM && this.boardMode === "gm" ? "addGmNode" : "addPlayerNode";
-        await mutateInvestigation(action, {
+        const snapActive = event.altKey ? !this.snapToGrid : this.snapToGrid;
+        const x = Math.max(20, Math.min(2500, this.#snapValue(pt.x - 125, snapActive)));
+        const y = Math.max(20, Math.min(1550, this.#snapValue(pt.y - 50, snapActive)));
+        const isGmMode = Boolean(game.user?.isGM && this.boardMode === "gm");
+
+        if (vaultId) {
+          await mutateInvestigation("placeVaultItemOnBoard", {
+            investigationId: this.investigationId,
+            vaultId,
+            boardTarget: isGmMode ? "gm" : "player",
+            x,
+            y
+          });
+          return;
+        }
+
+        await mutateInvestigation(isGmMode ? "addGmNode" : "addPlayerNode", {
           investigationId: this.investigationId,
           clueId,
-          x: Math.max(20, pt.x - 125),
-          y: Math.max(20, pt.y - 50)
+          x,
+          y
         });
       });
     }
 
-    // Drop de documents Foundry (Actor, Item, JournalEntry) sur le tiroir MJ
+    // Drop de documents Foundry (Actor, Item, JournalEntry) sur le tiroir (Dossier ou Coffre)
     const clueZone = this.element?.querySelector("[data-lumiel-clue-dropzone]");
-    if (clueZone && game.user?.isGM && !clueZone.dataset.lumielDocDropBound) {
+    if (clueZone && clueZone.dataset.canDropDoc === "1" && !clueZone.dataset.lumielDocDropBound) {
       clueZone.dataset.lumielDocDropBound = "1";
       clueZone.addEventListener("dragover", (event) => {
-        if (event.dataTransfer?.types?.includes("application/x-lumiel-clue")) return;
+        const types = event.dataTransfer?.types;
+        if (types?.includes("application/x-lumiel-clue") || types?.includes("application/x-lumiel-vault")) return;
         event.preventDefault();
         clueZone.classList.add("is-dragover");
       });
@@ -563,8 +743,13 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       });
       clueZone.addEventListener("drop", async (event) => {
         clueZone.classList.remove("is-dragover");
-        if (!this.investigationId) return;
-        if (event.dataTransfer?.getData("application/x-lumiel-clue")) return;
+        if (!this.investigationId && this.leftDrawerTab !== "vault") return;
+        if (
+          event.dataTransfer?.getData("application/x-lumiel-clue") ||
+          event.dataTransfer?.getData("application/x-lumiel-vault")
+        ) {
+          return;
+        }
 
         const TextEditorImpl =
           foundry.applications?.ux?.TextEditor?.implementation ?? globalThis.TextEditor;
@@ -577,7 +762,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
             data = null;
           }
         }
-        if (data?.lumielClueId) return;
+        if (data?.lumielClueId || data?.lumielVaultId) return;
 
         const uuid = data?.uuid || (data?.type && data?.id ? `${data.type}.${data.id}` : null);
         if (!uuid) return;
@@ -591,14 +776,17 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
           else if (doc.documentName === "Item") category = "evidence";
 
           const img = doc.img || doc.parent?.img || "";
-          await this.#openClueDialog({
-            initial: {
-              title: doc.name || "Document d'enquête",
-              category,
-              img,
-              docUuid: doc.uuid
-            }
-          });
+          const initial = {
+            title: doc.name || "Document d'enquête",
+            category,
+            img,
+            docUuid: doc.uuid
+          };
+          if (this.leftDrawerTab === "vault") {
+            await this.#openVaultItemDialog({ initial });
+          } else {
+            await this.#openClueDialog({ initial });
+          }
         } catch (err) {
           console.warn(`${MODULE_ID} | Impossible de lire le document glissé (${uuid}):`, err);
         }
@@ -652,7 +840,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       }
     });
 
-    // Interactions pointeur : drag de fil depuis port droit, drag de carte, ou pan fond
+    // Interactions pointeur : drag de fil, sélection multiple, drag de groupe, ou pan fond
     viewportEl.addEventListener("pointerdown", (event) => {
       const canEdit = viewportEl.dataset.canEdit === "1";
 
@@ -667,7 +855,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
         return;
       }
 
-      // 2. Drag d'une carte
+      // 2. Sélection / drag d'une carte ou d'un groupe de cartes
       const nodeEl = event.target.closest(".lumiel-board-node[data-node-id]");
       if (
         nodeEl &&
@@ -676,16 +864,36 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
         !this.linkingFromNodeId &&
         !event.target.closest("button, a, input, select, textarea, .lumiel-port")
       ) {
+        const nodeId = nodeEl.dataset.nodeId;
         event.preventDefault();
+        if (event.ctrlKey || event.metaKey || event.shiftKey) {
+          if (this.selectedNodeIds.has(nodeId)) {
+            this.selectedNodeIds.delete(nodeId);
+            this.#syncSelectionUI();
+            return;
+          }
+          this.selectedNodeIds.add(nodeId);
+          this.#syncSelectionUI();
+        } else if (!this.selectedNodeIds.has(nodeId)) {
+          this.selectedNodeIds = new Set([nodeId]);
+          this.#syncSelectionUI();
+        }
         this.#startNodeDrag(nodeEl, event);
         return;
       }
 
-      // 3. Pan sur fond vide ou clic molette
+      // 3. Rectangle de sélection (Shift + glisser ou outil Sélection actif)
       const isMiddle = event.button === 1;
       const isBackground =
         event.button === 0 &&
         !event.target.closest(".lumiel-board-node, .lumiel-edge-label, .lumiel-edge-hit, button");
+      if (isBackground && canEdit && (event.shiftKey || this.selectionMode)) {
+        event.preventDefault();
+        this.#startMarqueeSelect(event);
+        return;
+      }
+
+      // 4. Pan sur fond vide ou clic molette
       if (isMiddle || isBackground) {
         event.preventDefault();
         this.#startViewportPan(event);
@@ -695,8 +903,13 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     if (!this.element.dataset.lumielKeyBound) {
       this.element.dataset.lumielKeyBound = "1";
       this.element.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && this.linkingFromNodeId) {
+        if (event.key !== "Escape") return;
+        if (this.linkingFromNodeId) {
           this.linkingFromNodeId = null;
+          this.#safeRender(false);
+        } else if (this.selectedNodeIds.size > 0 || this.selectionMode) {
+          this.selectedNodeIds.clear();
+          this.selectionMode = false;
           this.#safeRender(false);
         }
       });
@@ -769,32 +982,56 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
 
   #startNodeDrag(nodeEl, startEvent) {
     const nodeId = nodeEl.dataset.nodeId;
-    if (!nodeId || !this.investigationId) return;
+    const stageEl = this.element?.querySelector("[data-lumiel-board-stage]");
+    if (!nodeId || !this.investigationId || !stageEl) return;
 
     this.#cleanupPointerDrag?.();
     this.#isInteracting = true;
 
+    const dragIds = this.selectedNodeIds.has(nodeId) && this.selectedNodeIds.size > 0
+      ? Array.from(this.selectedNodeIds)
+      : [nodeId];
+    const items = [];
+    for (const id of dragIds) {
+      const el = stageEl.querySelector(`.lumiel-board-node[data-node-id='${id}']`);
+      if (!el) continue;
+      const origX = parseFloat(el.style.left) || el.offsetLeft || 0;
+      const origY = parseFloat(el.style.top) || el.offsetTop || 0;
+      items.push({ id, el, origX, origY, curX: origX, curY: origY });
+    }
+    if (items.length === 0) {
+      this.#isInteracting = false;
+      return;
+    }
+
+    const primary = items.find((i) => i.id === nodeId) ?? items[0];
     const startClientX = startEvent.clientX;
     const startClientY = startEvent.clientY;
-    const origX = parseFloat(nodeEl.style.left) || nodeEl.offsetLeft || 0;
-    const origY = parseFloat(nodeEl.style.top) || nodeEl.offsetTop || 0;
     let moved = false;
-    let currentX = origX;
-    let currentY = origY;
 
     const onMove = (ev) => {
-      const dx = ev.clientX - startClientX;
-      const dy = ev.clientY - startClientY;
-      if (!moved && Math.hypot(dx, dy) > 4) {
+      const rawDx = ev.clientX - startClientX;
+      const rawDy = ev.clientY - startClientY;
+      if (!moved && Math.hypot(rawDx, rawDy) > 4) {
         moved = true;
-        nodeEl.classList.add("is-dragging");
+        for (const item of items) item.el.classList.add("is-dragging");
       }
       if (!moved) return;
 
-      currentX = Math.max(20, Math.min(2500, Math.round(origX + dx / this.viewport.scale)));
-      currentY = Math.max(20, Math.min(1550, Math.round(origY + dy / this.viewport.scale)));
-      nodeEl.style.left = `${currentX}px`;
-      nodeEl.style.top = `${currentY}px`;
+      const worldDx = rawDx / this.viewport.scale;
+      const worldDy = rawDy / this.viewport.scale;
+      const snapActive = ev.altKey ? !this.snapToGrid : this.snapToGrid;
+      const nextPrimaryX = Math.max(20, Math.min(2500, this.#snapValue(primary.origX + worldDx, snapActive)));
+      const nextPrimaryY = Math.max(20, Math.min(1550, this.#snapValue(primary.origY + worldDy, snapActive)));
+      const stepX = nextPrimaryX - primary.origX;
+      const stepY = nextPrimaryY - primary.origY;
+
+      for (const item of items) {
+        item.curX = Math.max(20, Math.min(2500, Math.round(item.origX + stepX)));
+        item.curY = Math.max(20, Math.min(1550, Math.round(item.origY + stepY)));
+        item.el.style.left = `${item.curX}px`;
+        item.el.style.top = `${item.curY}px`;
+      }
       this.#redrawAllEdges();
     };
 
@@ -802,15 +1039,17 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
-      nodeEl.classList.remove("is-dragging");
+      for (const item of items) item.el.classList.remove("is-dragging");
       this.#isInteracting = false;
       this.#cleanupPointerDrag = null;
     };
 
     const onCancel = () => {
       if (moved) {
-        nodeEl.style.left = `${origX}px`;
-        nodeEl.style.top = `${origY}px`;
+        for (const item of items) {
+          item.el.style.left = `${item.origX}px`;
+          item.el.style.top = `${item.origY}px`;
+        }
         this.#redrawAllEdges();
       }
       cleanup();
@@ -819,14 +1058,95 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
 
     const onUp = async () => {
       const didMove = moved;
+      const moves = items.map((item) => ({ id: item.id, x: item.curX, y: item.curY }));
       cleanup();
       if (didMove) {
         this.#justDraggedUntil = Date.now() + 140;
         const action = game.user?.isGM && this.boardMode === "gm" ? "moveGmNodes" : "movePlayerNodes";
         await mutateInvestigation(action, {
           investigationId: this.investigationId,
-          moves: [{ id: nodeId, x: currentX, y: currentY }]
+          moves
         });
+      }
+      this.#flushPendingRender();
+    };
+
+    this.#cleanupPointerDrag = cleanup;
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp, { once: true });
+    window.addEventListener("pointercancel", onCancel, { once: true });
+  }
+
+  #startMarqueeSelect(startEvent) {
+    const stageEl = this.element?.querySelector("[data-lumiel-board-stage]");
+    const marqueeEl = this.element?.querySelector("[data-lumiel-marquee]");
+    if (!stageEl || !marqueeEl) return;
+
+    this.#cleanupPointerDrag?.();
+    this.#isInteracting = true;
+
+    const startClientX = startEvent.clientX;
+    const startClientY = startEvent.clientY;
+    const startPt = this.#clientToStage(startClientX, startClientY);
+    const additive = Boolean(startEvent.ctrlKey || startEvent.metaKey || startEvent.shiftKey);
+    const baseSelection = additive ? new Set(this.selectedNodeIds) : new Set();
+    let moved = false;
+
+    const onMove = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY) > 4) {
+        moved = true;
+        marqueeEl.hidden = false;
+      }
+      if (!moved) return;
+
+      const curPt = this.#clientToStage(ev.clientX, ev.clientY);
+      const minX = Math.min(startPt.x, curPt.x);
+      const minY = Math.min(startPt.y, curPt.y);
+      const maxX = Math.max(startPt.x, curPt.x);
+      const maxY = Math.max(startPt.y, curPt.y);
+
+      marqueeEl.style.left = `${minX}px`;
+      marqueeEl.style.top = `${minY}px`;
+      marqueeEl.style.width = `${Math.max(1, maxX - minX)}px`;
+      marqueeEl.style.height = `${Math.max(1, maxY - minY)}px`;
+
+      const nextSet = new Set(baseSelection);
+      for (const el of stageEl.querySelectorAll(".lumiel-board-node[data-node-id]")) {
+        const nx = parseFloat(el.style.left) || el.offsetLeft || 0;
+        const ny = parseFloat(el.style.top) || el.offsetTop || 0;
+        const nw = el.offsetWidth || 250;
+        const nh = el.offsetHeight || 130;
+        const intersects = !(nx + nw < minX || nx > maxX || ny + nh < minY || ny > maxY);
+        if (intersects) {
+          nextSet.add(el.dataset.nodeId);
+        }
+      }
+      this.selectedNodeIds = nextSet;
+      this.#syncSelectionUI();
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      marqueeEl.hidden = true;
+      marqueeEl.style.width = "0px";
+      marqueeEl.style.height = "0px";
+      this.#isInteracting = false;
+      this.#cleanupPointerDrag = null;
+    };
+
+    const onCancel = () => {
+      cleanup();
+      this.#flushPendingRender();
+    };
+
+    const onUp = () => {
+      const didMove = moved;
+      cleanup();
+      if (!didMove && !additive && this.selectedNodeIds.size > 0) {
+        this.selectedNodeIds.clear();
+        this.#syncSelectionUI();
       }
       this.#flushPendingRender();
     };
@@ -845,10 +1165,14 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     const startClientY = startEvent.clientY;
     const origX = this.viewport.x;
     const origY = this.viewport.y;
+    let moved = false;
 
     const onMove = (ev) => {
-      this.viewport.x = Math.round(origX + (ev.clientX - startClientX));
-      this.viewport.y = Math.round(origY + (ev.clientY - startClientY));
+      const dx = ev.clientX - startClientX;
+      const dy = ev.clientY - startClientY;
+      if (!moved && Math.hypot(dx, dy) > 4) moved = true;
+      this.viewport.x = Math.round(origX + dx);
+      this.viewport.y = Math.round(origY + dy);
       this.#applyViewportTransform();
     };
 
@@ -861,7 +1185,20 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       this.#flushPendingRender();
     };
 
-    const onUp = () => cleanup();
+    const onUp = () => {
+      if (
+        !moved &&
+        startEvent.button === 0 &&
+        !startEvent.ctrlKey &&
+        !startEvent.metaKey &&
+        !startEvent.shiftKey &&
+        this.selectedNodeIds.size > 0
+      ) {
+        this.selectedNodeIds.clear();
+        this.#syncSelectionUI();
+      }
+      cleanup();
+    };
 
     this.#cleanupPointerDrag = cleanup;
     window.addEventListener("pointermove", onMove);
@@ -965,8 +1302,38 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     }
   }
 
+  #bindDialogFilePicker(dialog) {
+    const rootEl = dialog?.element ?? dialog;
+    const browseBtn = rootEl?.querySelector?.("[data-lumiel-pick-image]");
+    const imgInput = rootEl?.querySelector?.("input[name='img']");
+    if (!browseBtn || !imgInput || browseBtn.dataset.lumielBound) return;
+    browseBtn.dataset.lumielBound = "1";
+    browseBtn.addEventListener("click", () => {
+      const FP = foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
+      if (!FP) return;
+      new FP({
+        type: "image",
+        current: imgInput.value || "",
+        callback: (path) => {
+          imgInput.value = path;
+        }
+      }).browse();
+    });
+  }
+
   async #openClueDialog({ existing = null, initial = {} } = {}) {
-    if (!game.user?.isGM || !this.investigationId) return;
+    if (!this.investigationId) return;
+    const inv = getInvestigationById(this.investigationId);
+    if (!inv) return;
+
+    const isGM = Boolean(game.user?.isGM);
+    const canEditBoard = Boolean(isGM || (inv.visibleToPlayers && inv.allowPlayerEdits !== false));
+    if (!canEditBoard) return;
+    if (!isGM && existing && !existing.isPlayerCreated) {
+      ui.notifications?.warn(game.i18n.localize("LUMIEL.Notifications.InvestigationOfficialClueLocked"));
+      return;
+    }
+
     const esc = foundry.utils.escapeHTML;
     const currentCat = existing?.category ?? initial.category ?? "evidence";
     const catOptions = CLUE_CATEGORIES.map(
@@ -976,40 +1343,49 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     const content = `
       <div class="lumiel-dialog-box">
         <div class="form-group">
-          <label>Titre de l'indice</label>
-          <input type="text" name="title" value="${esc(existing?.title ?? initial.title ?? "")}" placeholder="Ex : Fiole d'Éther calcinée" />
+          <label>Titre de la fiche (indice, suspect, preuve…)</label>
+          <input type="text" name="title" value="${esc(existing?.title ?? initial.title ?? "")}" placeholder="Ex : Fiole d'Éther calcinée / Baron Vane" />
         </div>
         <div class="form-group">
           <label>Catégorie</label>
           <select name="category">${catOptions}</select>
         </div>
         <div class="form-group">
-          <label>Description de l'indice (visible quand dévoilé)</label>
-          <textarea name="body" rows="3" placeholder="Ce que les joueurs découvrent…">${esc(existing?.body ?? initial.body ?? "")}</textarea>
+          <label>Description</label>
+          <textarea name="body" rows="3" placeholder="Faits, témoignage, détails observés…">${esc(existing?.body ?? initial.body ?? "")}</textarea>
         </div>
+        ${isGM ? `
+          <div class="form-group">
+            <label>Note secrète MJ (jamais visible aux joueurs)</label>
+            <textarea name="gmNote" rows="2" placeholder="Interprétation réelle ou piège…">${esc(existing?.gmNote ?? "")}</textarea>
+          </div>
+        ` : ""}
         <div class="form-group">
-          <label>Note secrète MJ (jamais visible aux joueurs)</label>
-          <textarea name="gmNote" rows="2" placeholder="Interprétation réelle ou piège…">${esc(existing?.gmNote ?? "")}</textarea>
-        </div>
-        <div class="form-group">
-          <label>Image / Icône (optionnel)</label>
-          <input type="text" name="img" value="${esc(existing?.img ?? initial.img ?? "")}" placeholder="icons/svg/item-bag.svg" />
+          <label>Image / Portrait (optionnel)</label>
+          <div class="lumiel-filepicker-row">
+            <input type="text" name="img" value="${esc(existing?.img ?? initial.img ?? "")}" placeholder="icons/svg/item-bag.svg" />
+            <button type="button" class="lumiel-btn lumiel-btn-sm" data-lumiel-pick-image title="Parcourir les images">
+              <i class="fa-solid fa-folder-open"></i>
+            </button>
+          </div>
         </div>
         <div class="form-group">
           <label>UUID Document Foundry lié (optionnel)</label>
           <input type="text" name="docUuid" value="${esc(existing?.docUuid ?? initial.docUuid ?? "")}" placeholder="JournalEntry.xxxx ou Actor.xxxx" />
         </div>
-        <div class="form-group">
-          <label class="lumiel-checkbox-label">
-            <input type="checkbox" name="revealed" ${existing?.revealed ? "checked" : ""} />
-            <span>Déjà dévoilé aux joueurs</span>
-          </label>
-        </div>
+        ${isGM ? `
+          <div class="form-group">
+            <label class="lumiel-checkbox-label">
+              <input type="checkbox" name="revealed" ${existing?.revealed ? "checked" : ""} />
+              <span>Déjà dévoilé aux joueurs</span>
+            </label>
+          </div>
+        ` : ""}
         ${!existing ? `
           <div class="form-group">
             <label class="lumiel-checkbox-label">
-              <input type="checkbox" name="alsoPlaceOnBoard" />
-              <span>Placer automatiquement sur le tableau si dévoilé</span>
+              <input type="checkbox" name="alsoPlaceOnBoard" ${!isGM ? "checked" : ""} />
+              <span>Épingler directement sur le tableau</span>
             </label>
           </div>
         ` : ""}
@@ -1017,9 +1393,10 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     `;
 
     const result = await DialogV2.wait({
-      window: { title: existing ? "Modifier la carte d'indice" : "Créer une carte d'indice" },
+      window: { title: existing ? "Modifier la fiche" : "Ajouter un indice / suspect / preuve" },
       position: { width: 520 },
       content,
+      render: (event, dialog) => this.#bindDialogFilePicker(dialog),
       buttons: [
         {
           action: "save",
@@ -1032,10 +1409,9 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
               title: el.title.value,
               category: el.category.value,
               body: el.body.value,
-              gmNote: el.gmNote.value,
+              ...(isGM ? { gmNote: el.gmNote?.value ?? "", revealed: Boolean(el.revealed?.checked) } : {}),
               img: el.img.value,
               docUuid: el.docUuid.value,
-              revealed: el.revealed.checked,
               alsoPlaceOnBoard: Boolean(el.alsoPlaceOnBoard?.checked)
             };
           }
@@ -1046,9 +1422,104 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     });
 
     if (!result) return;
-    await mutateInvestigation("upsertClue", {
+    await mutateInvestigation(isGM ? "upsertClue" : "upsertPlayerClue", {
       investigationId: this.investigationId,
       clueId: existing?.id ?? null,
+      ...result
+    });
+  }
+
+  async #openVaultItemDialog({ existing = null, initial = {} } = {}) {
+    const isGM = Boolean(game.user?.isGM);
+    const inv = this.investigationId ? getInvestigationById(this.investigationId) : null;
+    const canEdit = Boolean(isGM || !inv || (inv.visibleToPlayers && inv.allowPlayerEdits !== false));
+    if (!canEdit) return;
+    if (!isGM && existing && !existing.isPlayerCreated) {
+      ui.notifications?.warn(game.i18n.localize("LUMIEL.Notifications.InvestigationOfficialClueLocked"));
+      return;
+    }
+
+    const esc = foundry.utils.escapeHTML;
+    const currentCat = existing?.category ?? initial.category ?? "evidence";
+    const catOptions = CLUE_CATEGORIES.map(
+      (c) => `<option value="${esc(c.id)}" ${c.id === currentCat ? "selected" : ""}>${esc(c.label)}</option>`
+    ).join("");
+
+    const content = `
+      <div class="lumiel-dialog-box">
+        <div class="form-group">
+          <label>Titre de la fiche (Coffre commun)</label>
+          <input type="text" name="title" value="${esc(existing?.title ?? initial.title ?? "")}" placeholder="Ex : Marchand suspect / Clé en laiton" />
+        </div>
+        <div class="form-group">
+          <label>Catégorie</label>
+          <select name="category">${catOptions}</select>
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <textarea name="body" rows="3" placeholder="Faits, description, historique réutilisable sur plusieurs enquêtes…">${esc(existing?.body ?? initial.body ?? "")}</textarea>
+        </div>
+        ${isGM ? `
+          <div class="form-group">
+            <label>Note secrète MJ (jamais visible aux joueurs)</label>
+            <textarea name="gmNote" rows="2" placeholder="Secrets associés à ce PNJ ou objet…">${esc(existing?.gmNote ?? "")}</textarea>
+          </div>
+        ` : ""}
+        <div class="form-group">
+          <label>Image / Portrait (optionnel)</label>
+          <div class="lumiel-filepicker-row">
+            <input type="text" name="img" value="${esc(existing?.img ?? initial.img ?? "")}" placeholder="icons/svg/mystery-man.svg" />
+            <button type="button" class="lumiel-btn lumiel-btn-sm" data-lumiel-pick-image title="Parcourir les images">
+              <i class="fa-solid fa-folder-open"></i>
+            </button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>UUID Document Foundry lié (optionnel)</label>
+          <input type="text" name="docUuid" value="${esc(existing?.docUuid ?? initial.docUuid ?? "")}" placeholder="Actor.xxxx ou Item.xxxx" />
+        </div>
+        ${isGM ? `
+          <div class="form-group">
+            <label class="lumiel-checkbox-label">
+              <input type="checkbox" name="revealed" ${existing?.revealed ? "checked" : ""} />
+              <span>Visible aux joueurs dans le Coffre commun</span>
+            </label>
+          </div>
+        ` : ""}
+      </div>
+    `;
+
+    const result = await DialogV2.wait({
+      window: { title: existing ? "Modifier la fiche du Coffre commun" : "Ajouter au Coffre commun" },
+      position: { width: 520 },
+      content,
+      render: (event, dialog) => this.#bindDialogFilePicker(dialog),
+      buttons: [
+        {
+          action: "save",
+          label: "Enregistrer",
+          icon: "fa-solid fa-box-archive",
+          default: true,
+          callback: (ev, btn) => {
+            const el = btn.form.elements;
+            return {
+              title: el.title.value,
+              category: el.category.value,
+              body: el.body.value,
+              ...(isGM ? { gmNote: el.gmNote?.value ?? "", revealed: Boolean(el.revealed?.checked) } : {}),
+              img: el.img.value,
+              docUuid: el.docUuid.value
+            };
+          }
+        },
+        { action: "cancel", label: "Annuler", callback: () => null }
+      ],
+      close: () => null
+    });
+
+    if (!result) return;
+    await mutateInvestigation("upsertVaultItem", {
+      vaultId: existing?.id ?? null,
       ...result
     });
   }
@@ -1062,7 +1533,13 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     const isGM = Boolean(game.user?.isGM);
     const isGmMode = isGM && this.boardMode === "gm";
     const nodeKind = existing?.kind ?? kind;
-    const isLockedOfficial = Boolean(!isGmMode && !isGM && existing && (existing.clueId || existing.gmConclusionId));
+    const linkedClue = existing?.clueId ? (inv.clues?.find((c) => c.id === existing.clueId) ?? null) : null;
+    const isLockedOfficial = Boolean(
+      !isGmMode &&
+      !isGM &&
+      existing &&
+      (Boolean(existing.gmConclusionId) || (Boolean(existing.clueId) && !linkedClue?.isPlayerCreated))
+    );
 
     let content = `<div class="lumiel-dialog-box">`;
     if (isLockedOfficial) {
@@ -1088,6 +1565,11 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
         .map((k) => `<option value="${k.id}" ${k.id === nodeKind ? "selected" : ""}>${k.label}</option>`)
         .join("");
 
+      const currentCat = existing?.category ?? "evidence";
+      const catOptions = CLUE_CATEGORIES.map(
+        (c) => `<option value="${esc(c.id)}" ${c.id === currentCat ? "selected" : ""}>${esc(c.label)}</option>`
+      ).join("");
+
       content += `
         <div class="form-group">
           <label>Titre de la carte</label>
@@ -1097,6 +1579,21 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
           <div class="form-group">
             <label>Type de carte</label>
             <select name="kind">${kindOptions}</select>
+          </div>
+        ` : ""}
+        ${(nodeKind === "clue" || !existing) ? `
+          <div class="form-group">
+            <label>Catégorie (pour indice / suspect / preuve)</label>
+            <select name="category">${catOptions}</select>
+          </div>
+          <div class="form-group">
+            <label>Image / Portrait (optionnel)</label>
+            <div class="lumiel-filepicker-row">
+              <input type="text" name="img" value="${esc(existing?.img ?? "")}" placeholder="icons/svg/mystery-man.svg" />
+              <button type="button" class="lumiel-btn lumiel-btn-sm" data-lumiel-pick-image title="Parcourir les images">
+                <i class="fa-solid fa-folder-open"></i>
+              </button>
+            </div>
           </div>
         ` : ""}
         <div class="form-group">
@@ -1155,10 +1652,11 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       window: { title: existing ? "Éditer la carte" : "Ajouter une carte sur le tableau" },
       position: { width: 520 },
       content,
+      render: (event, dialog) => this.#bindDialogFilePicker(dialog),
       buttons: [
         {
           action: "save",
-          label: existing ? "Enregistrer" : "Placer sur le tableau",
+          label: existing ? "Enregistrer" : "Épingler sur le tableau",
           icon: "fa-solid fa-check",
           default: true,
           callback: (ev, btn) => {
@@ -1173,6 +1671,8 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
             return {
               title: el.title?.value,
               kind: el.kind?.value ?? nodeKind,
+              category: el.category?.value,
+              img: el.img?.value,
               body: el.body?.value,
               playerNotes: el.playerNotes?.value,
               verdictType: el.verdictType?.value,
@@ -1302,13 +1802,45 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     const mode = target.dataset.mode === "gm" ? "gm" : "player";
     this.boardMode = mode;
     this.linkingFromNodeId = null;
+    this.selectedNodeIds.clear();
     this.#safeRender(false);
   }
 
-  static async #onToggleGmDrawer() {
-    if (!game.user?.isGM) return;
-    this.showGmDrawer = !this.showGmDrawer;
+  static async #onToggleRightDrawer() {
+    this.showRightDrawer = !this.showRightDrawer;
+    if (this.showRightDrawer && !game.user?.isGM) {
+      this.rightDrawerTab = "log";
+    }
     this.#safeRender(false);
+  }
+
+  static async #onSwitchRightDrawerTab(event, target) {
+    if (!game.user?.isGM) return;
+    const tab = target.dataset.drawerTab === "log" ? "log" : "conclusions";
+    this.rightDrawerTab = tab;
+    this.showRightDrawer = true;
+    this.#safeRender(false);
+  }
+
+  static async #onSwitchLeftDrawerTab(event, target) {
+    this.leftDrawerTab = target.dataset.leftTab === "vault" ? "vault" : "case";
+    this.clueCategoryFilter = "all";
+    this.#safeRender(false);
+  }
+
+  static async #onClearActivityLog() {
+    if (!game.user?.isGM || !this.investigationId) return;
+    const confirmed = await DialogV2.confirm({
+      window: { title: game.i18n.localize("LUMIEL.Investigation.ConfirmClearLogTitle") },
+      content: `<p>${foundry.utils.escapeHTML(game.i18n.localize("LUMIEL.Investigation.ConfirmClearLogBody"))}</p>`,
+      yes: { label: "Vider", icon: "fa-solid fa-trash", callback: () => true },
+      no: { label: "Annuler", callback: () => false }
+    });
+    if (!confirmed) return;
+
+    await mutateInvestigation("clearActivityLog", {
+      investigationId: this.investigationId
+    });
   }
 
   static async #onFilterClueCategory(event, target) {
@@ -1317,15 +1849,21 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     this.#safeRender(false);
   }
 
-  static async #onCreateClue() {
-    await this.#openClueDialog();
+  static async #onCreateClue(event, target) {
+    const category = target?.dataset?.category || "evidence";
+    await this.#openClueDialog({ initial: { category } });
   }
 
   static async #onEditClue(event, target) {
     const clueId = target.dataset.clueId;
     const inv = getInvestigationById(this.investigationId);
     const clue = inv?.clues?.find((c) => c.id === clueId);
-    if (clue) await this.#openClueDialog({ existing: clue });
+    if (!clue) return;
+    if (!game.user?.isGM && !clue.isPlayerCreated) {
+      ui.notifications?.warn(game.i18n.localize("LUMIEL.Notifications.InvestigationOfficialClueLocked"));
+      return;
+    }
+    await this.#openClueDialog({ existing: clue });
   }
 
   static async #onToggleClueReveal(event, target) {
@@ -1339,21 +1877,26 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
   }
 
   static async #onDeleteClue(event, target) {
-    if (!game.user?.isGM || !this.investigationId) return;
+    if (!this.investigationId) return;
     const clueId = target.dataset.clueId;
     const inv = getInvestigationById(this.investigationId);
     const clue = inv?.clues?.find((c) => c.id === clueId);
     if (!clue) return;
+    const isGM = Boolean(game.user?.isGM);
+    if (!isGM && !clue.isPlayerCreated) {
+      ui.notifications?.warn(game.i18n.localize("LUMIEL.Notifications.InvestigationOfficialClueLocked"));
+      return;
+    }
 
     const confirmed = await DialogV2.confirm({
-      window: { title: "Supprimer la carte d'indice ?" },
+      window: { title: "Supprimer cette fiche ?" },
       content: `<p>Supprimer définitivement <strong>${foundry.utils.escapeHTML(clue.title)}</strong> et la retirer des tableaux ?</p>`,
       yes: { label: "Supprimer", icon: "fa-solid fa-trash", callback: () => true },
       no: { label: "Annuler", callback: () => false }
     });
     if (!confirmed) return;
 
-    await mutateInvestigation("deleteClue", {
+    await mutateInvestigation(isGM ? "deleteClue" : "deletePlayerClue", {
       investigationId: this.investigationId,
       clueId
     });
@@ -1371,6 +1914,96 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     if (res?.existingNodeId) {
       ui.notifications?.info(game.i18n.localize("LUMIEL.Notifications.InvestigationClueAlreadyPlaced"));
     }
+  }
+
+  static async #onSaveClueToVault(event, target) {
+    if (!this.investigationId) return;
+    const clueId = target.dataset.clueId;
+    if (!clueId) return;
+    const res = await mutateInvestigation("saveClueToVault", {
+      investigationId: this.investigationId,
+      clueId
+    });
+    if (!res?.ok) return;
+    const title = res.vaultItem?.title ?? "";
+    const key = res.alreadyInVault
+      ? "LUMIEL.Notifications.InvestigationAlreadyInVault"
+      : "LUMIEL.Notifications.InvestigationSavedToVault";
+    ui.notifications?.info(game.i18n.format(key, { title }));
+  }
+
+  static async #onCreateVaultItem(event, target) {
+    const category = target?.dataset?.category || "evidence";
+    await this.#openVaultItemDialog({ initial: { category } });
+  }
+
+  static async #onEditVaultItem(event, target) {
+    const vaultId = target.dataset.vaultId;
+    const item = getInvestigationVault().find((v) => v.id === vaultId);
+    if (!item) return;
+    if (!game.user?.isGM && !item.isPlayerCreated) {
+      ui.notifications?.warn(game.i18n.localize("LUMIEL.Notifications.InvestigationOfficialClueLocked"));
+      return;
+    }
+    await this.#openVaultItemDialog({ existing: item });
+  }
+
+  static async #onDeleteVaultItem(event, target) {
+    const vaultId = target.dataset.vaultId;
+    const item = getInvestigationVault().find((v) => v.id === vaultId);
+    if (!item) return;
+    if (!game.user?.isGM && !item.isPlayerCreated) {
+      ui.notifications?.warn(game.i18n.localize("LUMIEL.Notifications.InvestigationOfficialClueLocked"));
+      return;
+    }
+
+    const confirmed = await DialogV2.confirm({
+      window: { title: "Supprimer du Coffre commun ?" },
+      content: `<p>Supprimer définitivement <strong>${foundry.utils.escapeHTML(item.title)}</strong> du Coffre commun ?</p>`,
+      yes: { label: "Supprimer", icon: "fa-solid fa-trash", callback: () => true },
+      no: { label: "Annuler", callback: () => false }
+    });
+    if (!confirmed) return;
+
+    await mutateInvestigation("deleteVaultItem", { vaultId });
+  }
+
+  static async #onToggleVaultItemReveal(event, target) {
+    if (!game.user?.isGM) return;
+    const vaultId = target.dataset.vaultId;
+    if (!vaultId) return;
+    await mutateInvestigation("toggleVaultItemReveal", { vaultId });
+  }
+
+  static async #onPlaceVaultItemOnBoard(event, target) {
+    if (!this.investigationId) return;
+    const vaultId = target.dataset.vaultId;
+    if (!vaultId) return;
+    const isGmMode = Boolean(game.user?.isGM && this.boardMode === "gm");
+    const res = await mutateInvestigation("placeVaultItemOnBoard", {
+      investigationId: this.investigationId,
+      vaultId,
+      boardTarget: isGmMode ? "gm" : "player"
+    });
+    if (res?.existingNodeId) {
+      ui.notifications?.info(game.i18n.localize("LUMIEL.Notifications.InvestigationClueAlreadyPlaced"));
+    }
+  }
+
+  static async #onToggleSelectionMode() {
+    this.selectionMode = !this.selectionMode;
+    if (this.selectionMode) this.linkingFromNodeId = null;
+    this.#safeRender(false);
+  }
+
+  static async #onClearSelection() {
+    this.selectedNodeIds.clear();
+    this.#syncSelectionUI();
+  }
+
+  static async #onToggleSnapToGrid() {
+    this.snapToGrid = !this.snapToGrid;
+    this.#safeRender(false);
   }
 
   static async #onOpenLinkedDoc(event, target) {
@@ -1612,7 +2245,8 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
 
     await mutateInvestigation(isGmMode ? "moveGmNodes" : "movePlayerNodes", {
       investigationId: this.investigationId,
-      moves
+      moves,
+      reason: "autoLayout"
     });
   }
 
