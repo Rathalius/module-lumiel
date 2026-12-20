@@ -13,6 +13,8 @@ const PLAYER_ALLOWED_ACTIONS = new Set([
   "updatePlayerNode",
   "movePlayerNodes",
   "resizePlayerNode",
+  "mergePlayerNodes",
+  "unmergePlayerNode",
   "deletePlayerNode",
   "addPlayerEdge",
   "updatePlayerEdge",
@@ -282,7 +284,7 @@ export function computeConclusionConcordance(investigation, gmConclusionNode) {
   const playerNodes = playerBoard.nodes ?? [];
   const playerEdges = playerBoard.edges ?? [];
 
-  const clueIdByPlayerNodeId = new Map();
+  const clueIdsByPlayerNodeId = new Map();
   const placedClueSet = new Set();
   const degreeByNodeId = new Map();
   const adjacency = new Map();
@@ -290,9 +292,19 @@ export function computeConclusionConcordance(investigation, gmConclusionNode) {
   for (const node of playerNodes) {
     adjacency.set(node.id, []);
     degreeByNodeId.set(node.id, 0);
+    const ids = new Set();
     if (node.clueId && expectedSet.has(node.clueId)) {
       placedClueSet.add(node.clueId);
-      clueIdByPlayerNodeId.set(node.id, node.clueId);
+      ids.add(node.clueId);
+    }
+    for (const m of node.mergedItems ?? []) {
+      if (m?.clueId && expectedSet.has(m.clueId)) {
+        placedClueSet.add(m.clueId);
+        ids.add(m.clueId);
+      }
+    }
+    if (ids.size > 0) {
+      clueIdsByPlayerNodeId.set(node.id, ids);
     }
   }
 
@@ -305,13 +317,15 @@ export function computeConclusionConcordance(investigation, gmConclusionNode) {
   }
 
   const connectedClueSet = new Set();
-  for (const [nodeId, clueId] of clueIdByPlayerNodeId.entries()) {
+  for (const [nodeId, idSet] of clueIdsByPlayerNodeId.entries()) {
     if ((degreeByNodeId.get(nodeId) ?? 0) > 0) {
-      connectedClueSet.add(clueId);
+      for (const cid of idSet) connectedClueSet.add(cid);
     }
   }
 
-  const conclusionNodes = playerNodes.filter((n) => n.kind === "conclusion");
+  const conclusionNodes = playerNodes.filter(
+    (n) => n.kind === "conclusion" || (n.mergedItems ?? []).some((m) => m?.kind === "conclusion")
+  );
   const visitedFromConclusions = new Set();
   const queue = [];
   for (const cNode of conclusionNodes) {
@@ -330,8 +344,10 @@ export function computeConclusionConcordance(investigation, gmConclusionNode) {
 
   const linkedToConclusionSet = new Set();
   for (const nodeId of visitedFromConclusions) {
-    const clueId = clueIdByPlayerNodeId.get(nodeId);
-    if (clueId) linkedToConclusionSet.add(clueId);
+    const idSet = clueIdsByPlayerNodeId.get(nodeId);
+    if (idSet) {
+      for (const cid of idSet) linkedToConclusionSet.add(cid);
+    }
   }
 
   const placedClueIds = Array.from(placedClueSet);
@@ -446,6 +462,97 @@ function mutateDeleteNode(board, nodeId) {
   board.nodes = board.nodes.filter((n) => n.id !== nodeId);
   board.edges = board.edges.filter((e) => e.from !== nodeId && e.to !== nodeId);
   return board.nodes.length !== beforeLen;
+}
+
+function findNodeContainingClue(board, clueId) {
+  if (!board?.nodes || !clueId) return null;
+  return (
+    board.nodes.find(
+      (n) => n.clueId === clueId || (n.mergedItems ?? []).some((m) => m?.clueId === clueId)
+    ) ?? null
+  );
+}
+
+function snapshotNodeForMerge(src, hostX, hostY) {
+  const snap = {
+    id: src.id,
+    kind: src.kind,
+    clueId: src.clueId ?? null,
+    title: src.title ?? "",
+    body: src.body ?? "",
+    playerNotes: src.playerNotes ?? "",
+    gmNote: src.gmNote ?? "",
+    category: src.category ?? "evidence",
+    img: src.img ?? "",
+    docUuid: src.docUuid ?? "",
+    color: src.color ?? "",
+    createdBy: src.createdBy ?? "",
+    createdByName: src.createdByName ?? "",
+    createdAt: src.createdAt ?? null,
+    updatedBy: src.updatedBy ?? "",
+    updatedByName: src.updatedByName ?? "",
+    updatedAt: src.updatedAt ?? null,
+    relX: Math.round((src.x ?? hostX) - hostX),
+    relY: Math.round((src.y ?? hostY) - hostY),
+    savedEdges: []
+  };
+  if (src.width !== undefined) snap.width = src.width;
+  if (src.height !== undefined) snap.height = src.height;
+  if (src.verdict !== undefined) snap.verdict = src.verdict;
+  if (src.verdictBadge !== undefined) snap.verdictBadge = src.verdictBadge;
+  if (src.submittedAt !== undefined) snap.submittedAt = src.submittedAt;
+  if (src.submittedBy !== undefined) snap.submittedBy = src.submittedBy;
+  if (src.gmConclusionId !== undefined) snap.gmConclusionId = src.gmConclusionId;
+  return snap;
+}
+
+function restoreNodeFromSnapshot(item, hostNode, board) {
+  const hostX = hostNode.x ?? 120;
+  const hostY = hostNode.y ?? 120;
+  const relX = Number(item.relX || 0);
+  const relY = Number(item.relY || 0);
+  let targetX = hostX + relX;
+  let targetY = hostY + relY;
+
+  const tooClose = Math.hypot(relX, relY) < 60;
+  const overlapsExisting = board.nodes.some(
+    (n) => Math.abs((n.x ?? 0) - targetX) < 120 && Math.abs((n.y ?? 0) - targetY) < 80
+  );
+  if (tooClose || overlapsExisting) {
+    const slot = findFirstFreeSlot(board.nodes, hostX + (hostNode.width || 270) + 40, hostY);
+    targetX = slot.x;
+    targetY = slot.y;
+  }
+
+  const node = {
+    id: item.id,
+    kind: item.kind ?? "clue",
+    clueId: item.clueId ?? null,
+    title: item.title ?? "",
+    body: item.body ?? "",
+    playerNotes: item.playerNotes ?? "",
+    gmNote: item.gmNote ?? "",
+    category: item.category ?? "evidence",
+    img: item.img ?? "",
+    docUuid: item.docUuid ?? "",
+    color: item.color ?? "",
+    x: sanitizeCoord(targetX, hostX + 300),
+    y: sanitizeCoord(targetY, hostY),
+    createdBy: item.createdBy ?? "",
+    createdByName: item.createdByName ?? "",
+    createdAt: item.createdAt ?? null,
+    updatedBy: item.updatedBy ?? "",
+    updatedByName: item.updatedByName ?? "",
+    updatedAt: item.updatedAt ?? null
+  };
+  if (item.width !== undefined) node.width = item.width;
+  if (item.height !== undefined) node.height = item.height;
+  if (item.verdict !== undefined) node.verdict = item.verdict;
+  if (item.verdictBadge !== undefined) node.verdictBadge = item.verdictBadge;
+  if (item.submittedAt !== undefined) node.submittedAt = item.submittedAt;
+  if (item.submittedBy !== undefined) node.submittedBy = item.submittedBy;
+  if (item.gmConclusionId !== undefined) node.gmConclusionId = item.gmConclusionId;
+  return node;
 }
 
 function mutateAddEdge(board, { from, to, label = "", style = "link" }) {
@@ -806,7 +913,7 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       }
 
       const board = getTargetBoard(inv, boardTarget);
-      const existingNode = board.nodes.find((n) => n.clueId === clue.id);
+      const existingNode = findNodeContainingClue(board, clue.id);
       if (existingNode) {
         if (data.x !== undefined && data.y !== undefined) {
           existingNode.x = sanitizeCoord(data.x, existingNode.x);
@@ -877,6 +984,18 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
               node.updatedBy = existing.updatedBy;
               node.updatedByName = existing.updatedByName;
               node.updatedAt = existing.updatedAt;
+            }
+            for (const sub of node.mergedItems ?? []) {
+              if (sub?.clueId === existing.id) {
+                sub.title = existing.title;
+                sub.body = existing.body;
+                sub.category = existing.category;
+                sub.img = existing.img;
+                sub.docUuid = existing.docUuid;
+                sub.updatedBy = existing.updatedBy;
+                sub.updatedByName = existing.updatedByName;
+                sub.updatedAt = existing.updatedAt;
+              }
             }
           }
         }
@@ -958,6 +1077,16 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           board.nodes = board.nodes.filter((n) => !removedIds.has(n.id));
           board.edges = board.edges.filter((e) => !removedIds.has(e.from) && !removedIds.has(e.to));
         }
+        for (const node of board.nodes) {
+          if (Array.isArray(node.mergedItems) && node.mergedItems.length > 0) {
+            const nextMerged = node.mergedItems.filter((m) => m?.clueId !== clueId);
+            if (nextMerged.length > 0) {
+              node.mergedItems = nextMerged;
+            } else {
+              delete node.mergedItems;
+            }
+          }
+        }
       }
       for (const gmNode of inv.gmBoard.nodes) {
         if (Array.isArray(gmNode.expectedClueIds)) {
@@ -1029,7 +1158,7 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
         if (boardTarget === "player" && !clueDoc.revealed && !isActingGM) {
           return { ok: false, reason: "clue-hidden" };
         }
-        const existingNode = board.nodes.find((n) => n.clueId === clueDoc.id);
+        const existingNode = findNodeContainingClue(board, clueDoc.id);
         if (existingNode) {
           if (data.x !== undefined && data.y !== undefined) {
             existingNode.x = sanitizeCoord(data.x, existingNode.x);
@@ -1200,13 +1329,234 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       break;
     }
 
+    case "mergePlayerNodes":
+    case "mergeGmNodes": {
+      const boardTarget = action === "mergeGmNodes" ? "gm" : "player";
+      const board = getTargetBoard(inv, boardTarget);
+      const rawIds = Array.isArray(data.nodeIds) ? data.nodeIds : [];
+      const seenIds = new Set();
+      const validNodes = [];
+      for (const id of rawIds) {
+        if (!id || seenIds.has(id)) continue;
+        const found = board.nodes.find((n) => n.id === id);
+        if (found) {
+          seenIds.add(id);
+          validNodes.push(found);
+        }
+      }
+      if (validNodes.length < 2) return { ok: false, reason: "need-two-nodes" };
+
+      const orderedNodes = data.keepOrder
+        ? validNodes
+        : [...validNodes].sort((a, b) => (a.x ?? 0) - (b.x ?? 0) || (a.y ?? 0) - (b.y ?? 0));
+      const hostNode = orderedNodes[0];
+      const absorbedNodes = orderedNodes.slice(1);
+      const absorbedIdSet = new Set(absorbedNodes.map((n) => n.id));
+
+      hostNode.mergedItems = Array.isArray(hostNode.mergedItems) ? hostNode.mergedItems : [];
+      const snapshotById = new Map();
+      for (const existingSub of hostNode.mergedItems) {
+        if (existingSub?.id) snapshotById.set(existingSub.id, existingSub);
+      }
+
+      const hostX = hostNode.x ?? 0;
+      const hostY = hostNode.y ?? 0;
+      for (const src of absorbedNodes) {
+        const snap = snapshotNodeForMerge(src, hostX, hostY);
+        hostNode.mergedItems.push(snap);
+        snapshotById.set(snap.id, snap);
+
+        for (const nested of src.mergedItems ?? []) {
+          if (!nested?.id) continue;
+          const nestedCopy = {
+            ...foundry.utils.deepClone(nested),
+            relX: Math.round(((src.x ?? 0) + (nested.relX ?? 0)) - hostX),
+            relY: Math.round(((src.y ?? 0) + (nested.relY ?? 0)) - hostY),
+            savedEdges: Array.isArray(nested.savedEdges) ? foundry.utils.deepClone(nested.savedEdges) : []
+          };
+          hostNode.mergedItems.push(nestedCopy);
+          snapshotById.set(nestedCopy.id, nestedCopy);
+        }
+      }
+
+      const saveEdgeOnSnapshot = (origEdge, preferredIdA, preferredIdB) => {
+        const targetSnap =
+          snapshotById.get(preferredIdA) ??
+          snapshotById.get(preferredIdB) ??
+          hostNode.mergedItems[0];
+        if (!targetSnap) return;
+        if (!Array.isArray(targetSnap.savedEdges)) targetSnap.savedEdges = [];
+        if (!targetSnap.savedEdges.some((se) => se.id === origEdge.id)) {
+          targetSnap.savedEdges.push(origEdge);
+        }
+      };
+
+      const nextEdges = [];
+      for (const edge of board.edges) {
+        const fromAbs = absorbedIdSet.has(edge.from);
+        const toAbs = absorbedIdSet.has(edge.to);
+        if (!fromAbs && !toAbs) {
+          nextEdges.push(edge);
+          continue;
+        }
+
+        const origEdge = {
+          id: edge.id,
+          from: edge.mergedOrigin?.from ?? edge.from,
+          to: edge.mergedOrigin?.to ?? edge.to,
+          label: edge.label ?? "",
+          style: edge.style ?? "link"
+        };
+        const newFrom = fromAbs ? hostNode.id : edge.from;
+        const newTo = toAbs ? hostNode.id : edge.to;
+
+        if (newFrom === newTo) {
+          saveEdgeOnSnapshot(origEdge, origEdge.from, origEdge.to);
+          continue;
+        }
+
+        const duplicate = nextEdges.some((ex) => ex.from === newFrom && ex.to === newTo);
+        if (duplicate) {
+          saveEdgeOnSnapshot(origEdge, fromAbs ? origEdge.from : origEdge.to, origEdge.to);
+          continue;
+        }
+
+        edge.from = newFrom;
+        edge.to = newTo;
+        const origin = { ...(edge.mergedOrigin ?? {}) };
+        if (fromAbs) origin.from = origEdge.from;
+        if (toAbs) origin.to = origEdge.to;
+        if (Object.keys(origin).length > 0) {
+          edge.mergedOrigin = origin;
+        }
+        nextEdges.push(edge);
+      }
+
+      board.edges = nextEdges;
+      board.nodes = board.nodes.filter((n) => !absorbedIdSet.has(n.id));
+
+      if (boardTarget === "player") {
+        const summary =
+          absorbedNodes.length === 1
+            ? `a fusionné « ${hostNode.title} » + « ${absorbedNodes[0].title} »`
+            : `a fusionné ${absorbedNodes.length} fiches dans « ${hostNode.title} »`;
+        appendActivityLog(inv, {
+          user: actingUser,
+          actionType: "node_merge",
+          summary,
+          icon: "fa-solid fa-layer-group",
+          color: "#0ea5e9",
+          visibility: "all"
+        });
+      }
+      resultExtra.node = hostNode;
+      shouldSave = true;
+      break;
+    }
+
+    case "unmergePlayerNode":
+    case "unmergeGmNode": {
+      const boardTarget = action === "unmergeGmNode" ? "gm" : "player";
+      const board = getTargetBoard(inv, boardTarget);
+      const hostNode = board.nodes.find((n) => n.id === data.nodeId);
+      if (!hostNode || !Array.isArray(hostNode.mergedItems) || hostNode.mergedItems.length === 0) {
+        return { ok: false, reason: "nothing-to-unmerge" };
+      }
+
+      const targetId = data.mergedItemId ?? null;
+      const toRestore = targetId
+        ? hostNode.mergedItems.filter((m) => m?.id === targetId)
+        : [...hostNode.mergedItems];
+      if (toRestore.length === 0) return { ok: false, reason: "merged-item-not-found" };
+
+      const remaining = targetId
+        ? hostNode.mergedItems.filter((m) => m?.id !== targetId)
+        : [];
+      if (remaining.length > 0) {
+        hostNode.mergedItems = remaining;
+      } else {
+        delete hostNode.mergedItems;
+      }
+
+      const restoreIdSet = new Set(toRestore.map((m) => m.id));
+      const remainingIds = new Set(remaining.map((m) => m.id));
+
+      for (const item of toRestore) {
+        const restored = restoreNodeFromSnapshot(item, hostNode, board);
+        board.nodes.push(restored);
+      }
+
+      for (const edge of board.edges) {
+        if (edge.mergedOrigin?.from && restoreIdSet.has(edge.mergedOrigin.from)) {
+          edge.from = edge.mergedOrigin.from;
+          delete edge.mergedOrigin.from;
+        }
+        if (edge.mergedOrigin?.to && restoreIdSet.has(edge.mergedOrigin.to)) {
+          edge.to = edge.mergedOrigin.to;
+          delete edge.mergedOrigin.to;
+        }
+        if (edge.mergedOrigin && Object.keys(edge.mergedOrigin).length === 0) {
+          delete edge.mergedOrigin;
+        }
+      }
+
+      const nodeIdSet = new Set(board.nodes.map((n) => n.id));
+      const seenSavedIds = new Set();
+      for (const item of toRestore) {
+        for (const se of item.savedEdges ?? []) {
+          if (!se?.id || seenSavedIds.has(se.id)) continue;
+          seenSavedIds.add(se.id);
+
+          const effFrom = remainingIds.has(se.from) ? hostNode.id : se.from;
+          const effTo = remainingIds.has(se.to) ? hostNode.id : se.to;
+          if (!nodeIdSet.has(effFrom) || !nodeIdSet.has(effTo) || effFrom === effTo) continue;
+          if (board.edges.some((ex) => ex.from === effFrom && ex.to === effTo)) continue;
+
+          const restoredEdge = {
+            id: se.id,
+            from: effFrom,
+            to: effTo,
+            label: se.label ?? "",
+            style: VALID_EDGE_STYLES.has(se.style) ? se.style : "link"
+          };
+          const origin = {};
+          if (remainingIds.has(se.from)) origin.from = se.from;
+          if (remainingIds.has(se.to)) origin.to = se.to;
+          if (Object.keys(origin).length > 0) restoredEdge.mergedOrigin = origin;
+          board.edges.push(restoredEdge);
+        }
+      }
+
+      if (boardTarget === "player") {
+        const summary =
+          toRestore.length === 1
+            ? `a détaché « ${toRestore[0].title} » de « ${hostNode.title} »`
+            : `a défusionné « ${hostNode.title} » (${toRestore.length} fiches)`;
+        appendActivityLog(inv, {
+          user: actingUser,
+          actionType: "node_unmerge",
+          summary,
+          icon: "fa-solid fa-object-ungroup",
+          color: "#38bdf8",
+          visibility: "all"
+        });
+      }
+      resultExtra.node = hostNode;
+      shouldSave = true;
+      break;
+    }
+
     case "deletePlayerNode":
     case "deleteGmNode": {
       const boardTarget = action === "deleteGmNode" ? "gm" : "player";
       const board = getTargetBoard(inv, boardTarget);
       const node = board.nodes.find((n) => n.id === data.nodeId);
       if (!node) return { ok: false, reason: "node-not-found" };
-      if (boardTarget === "player" && !isActingGM && node.gmConclusionId) {
+      if (
+        boardTarget === "player" &&
+        !isActingGM &&
+        (node.gmConclusionId || (node.mergedItems ?? []).some((m) => Boolean(m?.gmConclusionId)))
+      ) {
         return { ok: false, reason: "locked-conclusion" };
       }
       const deletedTitle = node.title;
@@ -1535,6 +1885,16 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           inv.playerBoard.edges = inv.playerBoard.edges.filter(
             (e) => !toRemove.has(e.from) && !toRemove.has(e.to)
           );
+        }
+        for (const pNode of inv.playerBoard.nodes) {
+          if (Array.isArray(pNode.mergedItems) && pNode.mergedItems.length > 0) {
+            const nextMerged = pNode.mergedItems.filter((m) => m?.gmConclusionId !== gmNode.id);
+            if (nextMerged.length > 0) {
+              pNode.mergedItems = nextMerged;
+            } else {
+              delete pNode.mergedItems;
+            }
+          }
         }
       } else {
         for (const pNode of inv.playerBoard.nodes) {

@@ -94,6 +94,11 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       deleteNode: InvestigationBoardApp.#onDeleteNode,
       startLinkFromNode: InvestigationBoardApp.#onStartLinkFromNode,
       cancelLinking: InvestigationBoardApp.#onCancelLinking,
+      startMergeFromNode: InvestigationBoardApp.#onStartMergeFromNode,
+      cancelMerging: InvestigationBoardApp.#onCancelMerging,
+      mergeSelectedNodes: InvestigationBoardApp.#onMergeSelectedNodes,
+      unmergeSingleNode: InvestigationBoardApp.#onUnmergeSingleNode,
+      unmergeAllNodes: InvestigationBoardApp.#onUnmergeAllNodes,
       submitConclusion: InvestigationBoardApp.#onSubmitConclusion,
       validateConclusion: InvestigationBoardApp.#onValidateConclusion,
       revealGmConclusion: InvestigationBoardApp.#onRevealGmConclusion,
@@ -127,6 +132,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     this.boardMode = game.user?.isGM && options.boardMode === "gm" ? "gm" : "player";
     this.viewport = { x: 30, y: 20, scale: 1 };
     this.linkingFromNodeId = null;
+    this.mergingFromNodeId = null;
     this.isFullscreen = true;
     this.showLeftDrawer = true;
     this.defaultEdgeStyle = "link";
@@ -270,9 +276,13 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     const validNodeIds = new Set((activeBoard.nodes ?? []).map((n) => n.id));
     this.selectedNodeIds = new Set(Array.from(this.selectedNodeIds).filter((id) => validNodeIds.has(id)));
 
-    const placedClueIds = new Set(
-      (activeBoard.nodes ?? []).filter((n) => n.clueId).map((n) => n.clueId)
-    );
+    const placedClueIds = new Set();
+    for (const n of activeBoard.nodes ?? []) {
+      if (n.clueId) placedClueIds.add(n.clueId);
+      for (const m of n.mergedItems ?? []) {
+        if (m?.clueId) placedClueIds.add(m.clueId);
+      }
+    }
 
     const filterSource = isVaultDrawerTab ? visibleVaultRaw : visibleCluesRaw;
     const categoryFilters = [
@@ -357,7 +367,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
         };
       });
 
-    const boardNodes = (activeBoard.nodes ?? []).map((n) => {
+    const mapNodeDisplayMeta = (n) => {
       const kindMeta = NODE_KIND_META[n.kind] ?? NODE_KIND_META.clue;
       const linkedClue = n.clueId ? (clueById.get(n.clueId) ?? null) : null;
       const catInfo = (n.clueId || n.kind === "clue") ? getClueCategoryInfo(n.category) : null;
@@ -381,16 +391,6 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
         }
       }
 
-      const isOfficialClue = Boolean(n.clueId && !linkedClue?.isPlayerCreated);
-      const isPlayerClue = Boolean(n.clueId && linkedClue?.isPlayerCreated);
-      const canDelete = canEditBoard && (isGM || !n.gmConclusionId);
-      const canSubmit = !isGmMode && n.kind === "conclusion" && n.verdict === "hypothesis" && !n.gmConclusionId && canEditBoard;
-      const canValidate = isGM && !isGmMode && n.kind === "conclusion";
-      const canRevealFromNode = isGM && isGmMode && n.kind === "conclusion";
-      const hasFooterActions = Boolean(n.docUuid || canSubmit || canValidate || canRevealFromNode);
-      const createdByName = n.createdByName || "";
-      const updatedByName = (n.updatedByName && n.updatedByName !== createdByName) ? n.updatedByName : "";
-
       const docUuid = n.docUuid || "";
       const isItemDoc = Boolean(docUuid && (docUuid.includes(".Item.") || docUuid.startsWith("Item.")));
       const isActorDoc = Boolean(docUuid && (docUuid.includes(".Actor.") || docUuid.startsWith("Actor.")));
@@ -406,6 +406,63 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
           : game.i18n.localize("LUMIEL.Investigation.OpenDocShort");
       const nodeCategory = n.category || "";
       const isPortraitCard = Boolean(n.img && (nodeCategory === "npc" || nodeCategory === "suspect"));
+      const createdByName = n.createdByName || "";
+      const updatedByName = (n.updatedByName && n.updatedByName !== createdByName) ? n.updatedByName : "";
+
+      return {
+        linkedClue,
+        kindBadge: catInfo ? catInfo.label : kindMeta.label,
+        kindIcon: catInfo ? catInfo.icon : kindMeta.icon,
+        nodeCategoryClass: nodeCategory ? `is-cat-${nodeCategory}` : "",
+        isPortraitCard,
+        accentColor,
+        verdictClass,
+        verdictBadgeLabel,
+        concordance,
+        docUuid,
+        linkedDocIcon,
+        linkedDocLabel,
+        createdByName,
+        updatedByName,
+        hasAuthorMeta: Boolean(createdByName)
+      };
+    };
+
+    const boardNodes = (activeBoard.nodes ?? []).map((n) => {
+      const meta = mapNodeDisplayMeta(n);
+      const mergedItems = (n.mergedItems ?? []).map((sub) => {
+        const subMeta = mapNodeDisplayMeta(sub);
+        return {
+          id: sub.id,
+          kind: sub.kind,
+          kindBadge: subMeta.kindBadge,
+          kindIcon: subMeta.kindIcon,
+          isPortraitCard: subMeta.isPortraitCard,
+          accentColor: subMeta.accentColor,
+          title: sub.title,
+          body: sub.body || "",
+          playerNotes: sub.playerNotes || "",
+          gmNote: sub.gmNote || "",
+          img: sub.img || "",
+          docUuid: subMeta.docUuid,
+          linkedDocIcon: subMeta.linkedDocIcon,
+          linkedDocLabel: subMeta.linkedDocLabel,
+          verdictClass: subMeta.verdictClass,
+          verdictBadgeLabel: subMeta.verdictBadgeLabel,
+          createdByName: subMeta.createdByName,
+          updatedByName: subMeta.updatedByName,
+          hasAuthorMeta: subMeta.hasAuthorMeta
+        };
+      });
+
+      const isOfficialClue = Boolean(n.clueId && !meta.linkedClue?.isPlayerCreated);
+      const isPlayerClue = Boolean(n.clueId && meta.linkedClue?.isPlayerCreated);
+      const hasLockedMerged = (n.mergedItems ?? []).some((m) => Boolean(m?.gmConclusionId));
+      const canDelete = canEditBoard && (isGM || (!n.gmConclusionId && !hasLockedMerged));
+      const canSubmit = !isGmMode && n.kind === "conclusion" && n.verdict === "hypothesis" && !n.gmConclusionId && canEditBoard;
+      const canValidate = isGM && !isGmMode && n.kind === "conclusion";
+      const canRevealFromNode = isGM && isGmMode && n.kind === "conclusion";
+      const hasFooterActions = Boolean(n.docUuid || canSubmit || canValidate || canRevealFromNode);
       const widthNum = Number(n.width);
       const heightNum = Number(n.height);
       const width = Number.isFinite(widthNum) && widthNum >= MIN_NODE_WIDTH ? Math.round(widthNum) : null;
@@ -414,35 +471,39 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       return {
         id: n.id,
         kind: n.kind,
-        kindBadge: catInfo ? catInfo.label : kindMeta.label,
-        kindIcon: catInfo ? catInfo.icon : kindMeta.icon,
-        nodeCategoryClass: nodeCategory ? `is-cat-${nodeCategory}` : "",
-        isPortraitCard,
-        accentColor,
+        kindBadge: meta.kindBadge,
+        kindIcon: meta.kindIcon,
+        nodeCategoryClass: meta.nodeCategoryClass,
+        isPortraitCard: meta.isPortraitCard,
+        accentColor: meta.accentColor,
         title: n.title,
         body: n.body || "",
         playerNotes: n.playerNotes || "",
         gmNote: n.gmNote || "",
         img: n.img || "",
-        docUuid,
-        linkedDocIcon,
-        linkedDocLabel,
+        docUuid: meta.docUuid,
+        linkedDocIcon: meta.linkedDocIcon,
+        linkedDocLabel: meta.linkedDocLabel,
         x: Number(n.x ?? 80),
         y: Number(n.y ?? 80),
         width,
         height,
         hasCustomHeight: Boolean(height),
-        verdictClass,
-        verdictBadgeLabel,
+        verdictClass: meta.verdictClass,
+        verdictBadgeLabel: meta.verdictBadgeLabel,
         isOfficialClue,
         isPlayerClue,
-        createdByName,
-        updatedByName,
-        hasAuthorMeta: Boolean(createdByName),
+        createdByName: meta.createdByName,
+        updatedByName: meta.updatedByName,
+        hasAuthorMeta: meta.hasAuthorMeta,
         isSubmitted: Boolean(!isGmMode && n.submittedAt && n.verdict === "hypothesis"),
-        concordance,
+        concordance: meta.concordance,
         isRevealedToPlayers: Boolean(n.revealedToPlayers),
         isLinkingSource: this.linkingFromNodeId === n.id,
+        isMergingSource: this.mergingFromNodeId === n.id,
+        mergedItems,
+        isMerged: mergedItems.length > 0,
+        mergedTotalCount: mergedItems.length + 1,
         isSelected: this.selectedNodeIds.has(n.id),
         canDelete,
         canSubmit,
@@ -543,10 +604,12 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       edgeStyleOptions,
       defaultEdgeStyleInfo: getEdgeStyleInfo(this.defaultEdgeStyle),
       isLinkingMode: Boolean(this.linkingFromNodeId),
+      isMergingMode: Boolean(this.mergingFromNodeId),
       selectionMode: this.selectionMode,
       snapToGrid: this.snapToGrid,
       selectedCount: this.selectedNodeIds.size,
       hasMultiSelection: this.selectedNodeIds.size > 0,
+      canMergeSelection: Boolean(canEditBoard && this.selectedNodeIds.size >= 2),
       zoomPercent: Math.round(this.viewport.scale * 100),
       gmConclusionsSummary,
       playerConclusionsList,
@@ -738,8 +801,10 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     }
     const barEl = this.element.querySelector("[data-lumiel-selection-bar]");
     const countEl = this.element.querySelector("[data-lumiel-selection-count]");
+    const mergeBtn = this.element.querySelector("[data-lumiel-merge-selected-btn]");
     if (barEl) barEl.hidden = this.selectedNodeIds.size === 0;
     if (countEl) countEl.textContent = String(this.selectedNodeIds.size);
+    if (mergeBtn) mergeBtn.hidden = this.selectedNodeIds.size < 2;
   }
 
   #extractFoundryDragUuid(event) {
@@ -777,6 +842,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       invSelect.addEventListener("change", () => {
         this.investigationId = invSelect.value || null;
         this.linkingFromNodeId = null;
+        this.mergingFromNodeId = null;
         this.selectedNodeIds.clear();
         this.logAuthorFilter = "";
         this.#safeRender(false);
@@ -981,10 +1047,38 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     if (!viewportEl || viewportEl.dataset.lumielCanvasBound) return;
     viewportEl.dataset.lumielCanvasBound = "1";
 
-    // Zoom molette centré sur le pointeur
+    // Molette : fait défiler le contenu si le curseur est sur une carte déroulante, sinon zoome le canvas (Ctrl/Cmd + molette zoome toujours)
     viewportEl.addEventListener(
       "wheel",
       (event) => {
+        if (!(event.ctrlKey || event.metaKey)) {
+          const cardEl = event.target?.closest?.(".lumiel-board-node[data-node-id]");
+          if (cardEl) {
+            let cur = event.target;
+            while (cur && cur !== viewportEl) {
+              if (cur.scrollHeight > cur.clientHeight + 2) {
+                const oy = getComputedStyle(cur).overflowY;
+                if (oy === "auto" || oy === "scroll") {
+                  return;
+                }
+              }
+              if (cur === cardEl) break;
+              cur = cur.parentElement;
+            }
+            const candidates = [
+              cardEl.querySelector(".lumiel-node-body-wrap"),
+              cardEl.querySelector(".lumiel-node-text")
+            ];
+            for (const el of candidates) {
+              if (el && el.scrollHeight > el.clientHeight + 2) {
+                event.preventDefault();
+                el.scrollTop += event.deltaY;
+                return;
+              }
+            }
+          }
+        }
+
         event.preventDefault();
         const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
         const nextScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number((this.viewport.scale * factor).toFixed(3))));
@@ -1004,10 +1098,32 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       { passive: false }
     );
 
-    // Clic sur une carte en mode "Relier"
+    // Clic sur une carte en mode "Relier" ou "Fusionner"
     viewportEl.addEventListener("click", async (event) => {
-      if (!this.linkingFromNodeId || Date.now() < this.#justDraggedUntil) return;
+      if (Date.now() < this.#justDraggedUntil) return;
       if (event.target.closest("button, [data-action], .lumiel-port, [data-lumiel-resize-handle]")) return;
+
+      if (this.mergingFromNodeId) {
+        const targetNodeEl = event.target.closest(".lumiel-board-node[data-node-id]");
+        if (!targetNodeEl) return;
+        const toId = targetNodeEl.dataset.nodeId;
+        const fromId = this.mergingFromNodeId;
+        this.mergingFromNodeId = null;
+
+        if (toId && fromId && toId !== fromId && this.investigationId) {
+          const isGmMode = Boolean(game.user?.isGM && this.boardMode === "gm");
+          await mutateInvestigation(isGmMode ? "mergeGmNodes" : "mergePlayerNodes", {
+            investigationId: this.investigationId,
+            nodeIds: [fromId, toId],
+            keepOrder: true
+          });
+        } else {
+          this.#safeRender(false);
+        }
+        return;
+      }
+
+      if (!this.linkingFromNodeId) return;
 
       const targetNodeEl = event.target.closest(".lumiel-board-node[data-node-id]");
       if (!targetNodeEl) return;
@@ -1073,6 +1189,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
         event.button === 0 &&
         canEdit &&
         !this.linkingFromNodeId &&
+        !this.mergingFromNodeId &&
         !event.target.closest("button, a, input, select, textarea, .lumiel-port, [data-lumiel-resize-handle]")
       ) {
         const nodeId = nodeEl.dataset.nodeId;
@@ -1115,7 +1232,10 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       this.element.dataset.lumielKeyBound = "1";
       this.element.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return;
-        if (this.linkingFromNodeId) {
+        if (this.mergingFromNodeId) {
+          this.mergingFromNodeId = null;
+          this.#safeRender(false);
+        } else if (this.linkingFromNodeId) {
           this.linkingFromNodeId = null;
           this.#safeRender(false);
         } else if (this.selectedNodeIds.size > 0 || this.selectionMode) {
@@ -2320,6 +2440,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     const mode = target.dataset.mode === "gm" ? "gm" : "player";
     this.boardMode = mode;
     this.linkingFromNodeId = null;
+    this.mergingFromNodeId = null;
     this.selectedNodeIds.clear();
     this.#safeRender(false);
   }
@@ -2528,7 +2649,10 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
 
   static async #onToggleSelectionMode() {
     this.selectionMode = !this.selectionMode;
-    if (this.selectionMode) this.linkingFromNodeId = null;
+    if (this.selectionMode) {
+      this.linkingFromNodeId = null;
+      this.mergingFromNodeId = null;
+    }
     this.#safeRender(false);
   }
 
@@ -2577,6 +2701,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
   static async #onStartLinkFromNode(event, target) {
     const nodeId = target.dataset.nodeId;
     if (!nodeId) return;
+    this.mergingFromNodeId = null;
     this.linkingFromNodeId = this.linkingFromNodeId === nodeId ? null : nodeId;
     this.#safeRender(false);
   }
@@ -2584,6 +2709,59 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
   static async #onCancelLinking() {
     this.linkingFromNodeId = null;
     this.#safeRender(false);
+  }
+
+  static async #onStartMergeFromNode(event, target) {
+    const nodeId = target.dataset.nodeId;
+    if (!nodeId) return;
+    this.linkingFromNodeId = null;
+    this.mergingFromNodeId = this.mergingFromNodeId === nodeId ? null : nodeId;
+    this.#safeRender(false);
+  }
+
+  static async #onCancelMerging() {
+    this.mergingFromNodeId = null;
+    this.#safeRender(false);
+  }
+
+  static async #onMergeSelectedNodes() {
+    if (!this.investigationId || this.selectedNodeIds.size < 2) return;
+    const nodeIds = Array.from(this.selectedNodeIds);
+    const isGmMode = Boolean(game.user?.isGM && this.boardMode === "gm");
+    const res = await mutateInvestigation(isGmMode ? "mergeGmNodes" : "mergePlayerNodes", {
+      investigationId: this.investigationId,
+      nodeIds,
+      keepOrder: false
+    });
+    if (res?.ok && res.node?.id) {
+      this.selectedNodeIds = new Set([res.node.id]);
+      this.mergingFromNodeId = null;
+    }
+  }
+
+  static async #onUnmergeSingleNode(event, target) {
+    if (!this.investigationId) return;
+    const nodeId = target.dataset.nodeId;
+    const mergedItemId = target.dataset.mergedId;
+    if (!nodeId || !mergedItemId) return;
+    const isGmMode = Boolean(game.user?.isGM && this.boardMode === "gm");
+    await mutateInvestigation(isGmMode ? "unmergeGmNode" : "unmergePlayerNode", {
+      investigationId: this.investigationId,
+      nodeId,
+      mergedItemId
+    });
+  }
+
+  static async #onUnmergeAllNodes(event, target) {
+    if (!this.investigationId) return;
+    const nodeId = target.dataset.nodeId;
+    if (!nodeId) return;
+    const isGmMode = Boolean(game.user?.isGM && this.boardMode === "gm");
+    await mutateInvestigation(isGmMode ? "unmergeGmNode" : "unmergePlayerNode", {
+      investigationId: this.investigationId,
+      nodeId,
+      mergedItemId: null
+    });
   }
 
   static async #onSubmitConclusion(event, target) {

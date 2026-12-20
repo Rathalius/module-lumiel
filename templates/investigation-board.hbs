@@ -410,9 +410,18 @@
 
         <div class="lumiel-selection-bar" data-lumiel-selection-bar {{#unless hasMultiSelection}}hidden{{/unless}}>
           <span><i class="fa-solid fa-object-group"></i> <strong data-lumiel-selection-count>{{selectedCount}}</strong> carte(s) sélectionnée(s)</span>
-          <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="clearSelection">
-            {{localize "LUMIEL.Investigation.ClearSelectionButton"}}
-          </button>
+          <div class="lumiel-selection-bar-actions">
+            <button type="button"
+                    class="lumiel-btn lumiel-btn-primary lumiel-btn-sm"
+                    data-action="mergeSelectedNodes"
+                    data-lumiel-merge-selected-btn
+                    {{#unless canMergeSelection}}hidden{{/unless}}>
+              <i class="fa-solid fa-layer-group"></i> {{localize "LUMIEL.Investigation.MergeSelectedButton"}}
+            </button>
+            <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="clearSelection">
+              {{localize "LUMIEL.Investigation.ClearSelectionButton"}}
+            </button>
+          </div>
         </div>
 
         {{#if isLinkingMode}}
@@ -420,6 +429,15 @@
             <span><i class="fa-solid fa-link"></i> {{localize "LUMIEL.Investigation.LinkingBanner"}}</span>
             <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="cancelLinking">
               {{localize "LUMIEL.Investigation.CancelLinkingButton"}}
+            </button>
+          </div>
+        {{/if}}
+
+        {{#if isMergingMode}}
+          <div class="lumiel-merging-banner">
+            <span><i class="fa-solid fa-layer-group"></i> {{localize "LUMIEL.Investigation.MergingBanner"}}</span>
+            <button type="button" class="lumiel-btn lumiel-btn-sm" data-action="cancelMerging">
+              {{localize "LUMIEL.Investigation.CancelMergingButton"}}
             </button>
           </div>
         {{/if}}
@@ -475,7 +493,7 @@
 
             {{!-- Fiches épinglées sur le tableau unique --}}
             {{#each boardNodes as |node|}}
-              <article class="lumiel-board-node is-kind-{{node.kind}} {{node.nodeCategoryClass}} {{node.verdictClass}} {{#if node.isPortraitCard}}is-portrait-card{{/if}} {{#if node.hasCustomHeight}}has-custom-height{{/if}} {{#if node.isLinkingSource}}is-linking-source{{/if}} {{#if node.isOfficialClue}}is-official-node{{/if}} {{#if node.isSelected}}is-selected{{/if}}"
+              <article class="lumiel-board-node is-kind-{{node.kind}} {{node.nodeCategoryClass}} {{node.verdictClass}} {{#if node.isPortraitCard}}is-portrait-card{{/if}} {{#if node.hasCustomHeight}}has-custom-height{{/if}} {{#if node.isMerged}}is-merged{{/if}} {{#if node.isLinkingSource}}is-linking-source{{/if}} {{#if node.isMergingSource}}is-merging-source{{/if}} {{#if node.isOfficialClue}}is-official-node{{/if}} {{#if node.isSelected}}is-selected{{/if}}"
                        data-node-id="{{node.id}}"
                        style="left: {{node.x}}px; top: {{node.y}}px; {{#if node.width}}width: {{node.width}}px; {{/if}}{{#if node.height}}height: {{node.height}}px; {{/if}}--lumiel-node-color: {{node.accentColor}};">
                 <span class="lumiel-port lumiel-port-in" data-port="in" title="{{localize 'LUMIEL.Investigation.PortInHint'}}"></span>
@@ -486,6 +504,11 @@
                     <span class="lumiel-node-kind-badge">
                       <i class="{{node.kindIcon}}"></i> {{node.kindBadge}}
                     </span>
+                    {{#if node.isMerged}}
+                      <span class="lumiel-node-merged-pill" title="Dossier fusionné ({{node.mergedTotalCount}} fiches)">
+                        <i class="fa-solid fa-layer-group"></i> {{node.mergedTotalCount}}
+                      </span>
+                    {{/if}}
                     {{#if node.verdictBadgeLabel}}
                       <span class="lumiel-node-verdict-pill {{node.verdictClass}}">{{node.verdictBadgeLabel}}</span>
                     {{/if}}
@@ -504,6 +527,14 @@
                       <button type="button" class="lumiel-node-icon-btn" data-action="startLinkFromNode" data-node-id="{{node.id}}" title="{{localize 'LUMIEL.Investigation.LinkFromNodeHint'}}">
                         <i class="fa-solid fa-link"></i>
                       </button>
+                      <button type="button" class="lumiel-node-icon-btn" data-action="startMergeFromNode" data-node-id="{{node.id}}" title="{{localize 'LUMIEL.Investigation.MergeFromNodeHint'}}">
+                        <i class="fa-solid fa-layer-group"></i>
+                      </button>
+                      {{#if node.isMerged}}
+                        <button type="button" class="lumiel-node-icon-btn" data-action="unmergeAllNodes" data-node-id="{{node.id}}" title="{{localize 'LUMIEL.Investigation.UnmergeAllHint'}}">
+                          <i class="fa-solid fa-object-ungroup"></i>
+                        </button>
+                      {{/if}}
                       <button type="button" class="lumiel-node-icon-btn" data-action="editNode" data-node-id="{{node.id}}" title="{{localize 'LUMIEL.Investigation.EditNodeHint'}}">
                         <i class="fa-solid fa-pen"></i>
                       </button>
@@ -555,6 +586,80 @@
                       {{#if node.updatedByName}}
                         <span>• Mod. {{node.updatedByName}}</span>
                       {{/if}}
+                    </div>
+                  {{/if}}
+
+                  {{#if node.mergedItems.length}}
+                    <div class="lumiel-merged-sections">
+                      {{#each node.mergedItems as |sub|}}
+                        <section class="lumiel-merged-section" style="--lumiel-sub-color: {{sub.accentColor}};">
+                          <div class="lumiel-merged-section-head">
+                            <span class="lumiel-node-kind-badge">
+                              <i class="{{sub.kindIcon}}"></i> {{sub.kindBadge}}
+                            </span>
+                            {{#if sub.verdictBadgeLabel}}
+                              <span class="lumiel-node-verdict-pill {{sub.verdictClass}}">{{sub.verdictBadgeLabel}}</span>
+                            {{/if}}
+                            {{#if ../../canEditBoard}}
+                              <button type="button"
+                                      class="lumiel-node-icon-btn lumiel-merged-detach-btn"
+                                      data-action="unmergeSingleNode"
+                                      data-node-id="{{node.id}}"
+                                      data-merged-id="{{sub.id}}"
+                                      title="{{localize 'LUMIEL.Investigation.UnmergeSingleHint'}}">
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                              </button>
+                            {{/if}}
+                          </div>
+
+                          {{#if sub.isPortraitCard}}
+                            <div class="lumiel-node-portrait-frame lumiel-merged-portrait-frame">
+                              <img src="{{sub.img}}" alt="" class="lumiel-node-portrait-img" />
+                            </div>
+                            <strong class="lumiel-node-title lumiel-node-portrait-title">{{sub.title}}</strong>
+                          {{else}}
+                            <div class="lumiel-node-title-row">
+                              {{#if sub.img}}
+                                <img src="{{sub.img}}" alt="" class="lumiel-node-thumb is-polaroid" />
+                              {{/if}}
+                              <strong class="lumiel-node-title">{{sub.title}}</strong>
+                            </div>
+                          {{/if}}
+
+                          {{#if sub.body}}
+                            <p class="lumiel-node-text lumiel-merged-text">{{sub.body}}</p>
+                          {{/if}}
+
+                          {{#if sub.playerNotes}}
+                            <div class="lumiel-node-player-notes">
+                              <span class="lbl"><i class="fa-solid fa-pen-fancy"></i> Note :</span>
+                              <span>{{sub.playerNotes}}</span>
+                            </div>
+                          {{/if}}
+
+                          {{#if sub.gmNote}}
+                            <div class="lumiel-node-gm-note">
+                              <i class="fa-solid fa-user-shield"></i> {{sub.gmNote}}
+                            </div>
+                          {{/if}}
+
+                          {{#if sub.hasAuthorMeta}}
+                            <div class="lumiel-node-author-stamp">
+                              <i class="fa-solid fa-feather-pointed"></i>
+                              <span>Par {{sub.createdByName}}</span>
+                              {{#if sub.updatedByName}}
+                                <span>• Mod. {{sub.updatedByName}}</span>
+                              {{/if}}
+                            </div>
+                          {{/if}}
+
+                          {{#if sub.docUuid}}
+                            <button type="button" class="lumiel-btn lumiel-btn-sm lumiel-merged-doc-btn" data-action="openLinkedDoc" data-doc-uuid="{{sub.docUuid}}">
+                              <i class="{{sub.linkedDocIcon}}"></i> {{sub.linkedDocLabel}}
+                            </button>
+                          {{/if}}
+                        </section>
+                      {{/each}}
                     </div>
                   {{/if}}
                 </div>
