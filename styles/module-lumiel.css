@@ -3125,14 +3125,15 @@
     cursor: crosshair;
   }
 
-  /* Repère visuel discret de la grille d'aimantation (20px) */
+  /* Repère visuel discret de la grille d'aimantation (20px) synchronisé au pan/zoom */
   .lumiel-board-viewport.is-snap-active::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
     background-image: radial-gradient(rgba(255, 244, 214, 0.24) 1px, transparent 1.25px);
-    background-size: 20px 20px;
+    background-size: var(--lumiel-grid-size, 20px) var(--lumiel-grid-size, 20px);
+    background-position: var(--lumiel-grid-x, 0px) var(--lumiel-grid-y, 0px);
     z-index: 0;
   }
 
@@ -3161,8 +3162,9 @@
     position: absolute;
     top: 0;
     left: 0;
-    width: 2800px;
-    height: 1800px;
+    width: 0;
+    height: 0;
+    overflow: visible;
     transform-origin: 0 0;
   }
 
@@ -3240,7 +3242,8 @@
   /* FILS ROUGES D'ENQUÊTE */
   .lumiel-edges-svg {
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 0;
     pointer-events: none;
     z-index: 1;
     overflow: visible;
@@ -3289,7 +3292,11 @@
 
   .lumiel-edge-labels-layer {
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    overflow: visible;
     pointer-events: none;
     z-index: 2;
   }
@@ -3298,6 +3305,8 @@
     position: absolute;
     transform: translate(-50%, -50%);
     pointer-events: auto;
+    white-space: nowrap;
+    width: max-content;
     padding: 0.14rem 0.48rem;
     border-radius: 3px;
     border: 1px solid #8c6239;

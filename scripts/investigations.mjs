@@ -74,10 +74,10 @@ function appendActivityLog(
   }
 }
 
-function clampCoord(value, min, max, fallback) {
+function sanitizeCoord(value, fallback = 0) {
   const num = Number(value);
   if (!Number.isFinite(num)) return fallback;
-  return Math.max(min, Math.min(max, Math.round(num)));
+  return Math.round(num);
 }
 
 function getDefaultCoordsForKind(kind) {
@@ -102,14 +102,14 @@ function findFirstFreeSlot(nodes, targetX, startY = 85, stepY = 175) {
     );
     if (!occupied) {
       return {
-        x: clampCoord(targetX, 20, 2500, targetX),
-        y: clampCoord(candidateY, 20, 1550, candidateY)
+        x: sanitizeCoord(targetX, 120),
+        y: sanitizeCoord(candidateY, 100)
       };
     }
   }
   return {
-    x: clampCoord(targetX, 20, 2500, targetX),
-    y: clampCoord(startY + existing.length * 40, 20, 1550, startY)
+    x: sanitizeCoord(targetX, 120),
+    y: sanitizeCoord(startY + existing.length * 40, startY)
   };
 }
 
@@ -412,8 +412,8 @@ export function computeLeftToRightLayout(board) {
     list.forEach((node, idx) => {
       moves.push({
         id: node.id,
-        x: clampCoord(x, 20, 2500, x),
-        y: clampCoord(85 + idx * 175, 20, 1550, 85)
+        x: sanitizeCoord(x, x),
+        y: sanitizeCoord(85 + idx * 175, 85)
       });
     });
   }
@@ -429,8 +429,8 @@ function mutateMoveNodes(board, moves) {
   for (const mv of moves) {
     const node = nodeMap.get(mv?.id);
     if (!node) continue;
-    node.x = clampCoord(mv.x, 20, 2500, node.x ?? 120);
-    node.y = clampCoord(mv.y, 20, 1550, node.y ?? 120);
+    node.x = sanitizeCoord(mv.x, node.x ?? 120);
+    node.y = sanitizeCoord(mv.y, node.y ?? 120);
     changed = true;
   }
   return changed;
@@ -533,10 +533,12 @@ function buildNodeFromPayload(data, board, actingUser, clueDoc = null) {
   const defaults = getDefaultCoordsForKind(kind);
   const slot = data.x !== undefined && data.y !== undefined
     ? {
-        x: clampCoord(data.x, 20, 2500, defaults.x),
-        y: clampCoord(data.y, 20, 1550, defaults.y)
+        x: sanitizeCoord(data.x, defaults.x),
+        y: sanitizeCoord(data.y, defaults.y)
       }
-    : findFirstFreeSlot(board.nodes, defaults.x, defaults.y);
+    : data.nearX !== undefined && data.nearY !== undefined
+      ? findFirstFreeSlot(board.nodes, sanitizeCoord(data.nearX, defaults.x), sanitizeCoord(data.nearY, defaults.y))
+      : findFirstFreeSlot(board.nodes, defaults.x, defaults.y);
 
   const catInfo = getClueCategoryInfo(clueDoc?.category ?? data.category);
   const node = {
@@ -802,8 +804,8 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       const existingNode = board.nodes.find((n) => n.clueId === clue.id);
       if (existingNode) {
         if (data.x !== undefined && data.y !== undefined) {
-          existingNode.x = clampCoord(data.x, 20, 2500, existingNode.x);
-          existingNode.y = clampCoord(data.y, 20, 1550, existingNode.y);
+          existingNode.x = sanitizeCoord(data.x, existingNode.x);
+          existingNode.y = sanitizeCoord(data.y, existingNode.y);
           shouldSave = true;
         }
         resultExtra = { existingNodeId: existingNode.id, node: existingNode, clue };
@@ -811,7 +813,9 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       }
 
       const node = buildNodeFromPayload(
-        data.x !== undefined && data.y !== undefined ? { x: data.x, y: data.y } : {},
+        data.x !== undefined && data.y !== undefined
+          ? { x: data.x, y: data.y }
+          : (data.nearX !== undefined && data.nearY !== undefined ? { nearX: data.nearX, nearY: data.nearY } : {}),
         board,
         actingUser,
         clue
@@ -1017,8 +1021,8 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
         const existingNode = board.nodes.find((n) => n.clueId === clueDoc.id);
         if (existingNode) {
           if (data.x !== undefined && data.y !== undefined) {
-            existingNode.x = clampCoord(data.x, 20, 2500, existingNode.x);
-            existingNode.y = clampCoord(data.y, 20, 1550, existingNode.y);
+            existingNode.x = sanitizeCoord(data.x, existingNode.x);
+            existingNode.y = sanitizeCoord(data.y, existingNode.y);
             shouldSave = true;
           }
           resultExtra = { existingNodeId: existingNode.id, node: existingNode };
@@ -1118,8 +1122,8 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
         }
       }
 
-      if (data.x !== undefined) node.x = clampCoord(data.x, 20, 2500, node.x);
-      if (data.y !== undefined) node.y = clampCoord(data.y, 20, 1550, node.y);
+      if (data.x !== undefined) node.x = sanitizeCoord(data.x, node.x);
+      if (data.y !== undefined) node.y = sanitizeCoord(data.y, node.y);
       node.updatedBy = actingUser?.id ?? "";
       node.updatedByName = actingUser?.name ?? "";
       node.updatedAt = Date.now();

@@ -20,6 +20,8 @@ import {
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
 const SNAP_GRID_SIZE = 20;
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 1.8;
 
 const NODE_KIND_META = {
   summary: { label: "RÉSUMÉ", icon: "fa-solid fa-file-lines", color: "#1d4ed8" },
@@ -550,10 +552,77 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     if (stageEl) {
       stageEl.style.transform = `translate(${this.viewport.x}px, ${this.viewport.y}px) scale(${this.viewport.scale})`;
     }
+    const viewportEl = this.element?.querySelector("[data-lumiel-board-viewport]");
+    if (viewportEl) {
+      viewportEl.style.setProperty("--lumiel-grid-x", `${this.viewport.x}px`);
+      viewportEl.style.setProperty("--lumiel-grid-y", `${this.viewport.y}px`);
+      viewportEl.style.setProperty("--lumiel-grid-size", `${Math.max(8, SNAP_GRID_SIZE * this.viewport.scale)}px`);
+    }
     const zoomEl = this.element?.querySelector("[data-lumiel-zoom-readout]");
     if (zoomEl) {
       zoomEl.textContent = `${Math.round(this.viewport.scale * 100)}%`;
     }
+  }
+
+  #readNodeCoord(el, prop, fallbackProp) {
+    const parsed = parseFloat(el.style[prop]);
+    return Number.isFinite(parsed) ? parsed : (el[fallbackProp] || 0);
+  }
+
+  #getViewportCenterSlot() {
+    const viewportEl = this.element?.querySelector("[data-lumiel-board-viewport]");
+    if (!viewportEl) return { x: 120, y: 120 };
+    const rect = viewportEl.getBoundingClientRect();
+    const worldX = (rect.width / 2 - this.viewport.x) / this.viewport.scale - 126;
+    const worldY = (rect.height / 2 - this.viewport.y) / this.viewport.scale - 65;
+    return {
+      x: this.#snapValue(worldX, this.snapToGrid),
+      y: this.#snapValue(worldY, this.snapToGrid)
+    };
+  }
+
+  #fitEdgesSvgBounds(points = []) {
+    const svgEl = this.element?.querySelector("[data-lumiel-edges-svg]");
+    if (!svgEl) return;
+    if (!Array.isArray(points) || points.length === 0) {
+      svgEl.style.left = "0px";
+      svgEl.style.top = "0px";
+      svgEl.setAttribute("width", "1");
+      svgEl.setAttribute("height", "1");
+      svgEl.setAttribute("viewBox", "0 0 1 1");
+      return;
+    }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const pt of points) {
+      if (!Number.isFinite(pt?.x) || !Number.isFinite(pt?.y)) continue;
+      if (pt.x < minX) minX = pt.x;
+      if (pt.y < minY) minY = pt.y;
+      if (pt.x > maxX) maxX = pt.x;
+      if (pt.y > maxY) maxY = pt.y;
+    }
+    if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+      svgEl.style.left = "0px";
+      svgEl.style.top = "0px";
+      svgEl.setAttribute("width", "1");
+      svgEl.setAttribute("height", "1");
+      svgEl.setAttribute("viewBox", "0 0 1 1");
+      return;
+    }
+
+    const svgX = Math.floor(minX - 100);
+    const svgY = Math.floor(minY - 100);
+    const svgW = Math.max(1, Math.ceil(maxX - minX + 200));
+    const svgH = Math.max(1, Math.ceil(maxY - minY + 200));
+
+    svgEl.style.left = `${svgX}px`;
+    svgEl.style.top = `${svgY}px`;
+    svgEl.setAttribute("width", String(svgW));
+    svgEl.setAttribute("height", String(svgH));
+    svgEl.setAttribute("viewBox", `${svgX} ${svgY} ${svgW} ${svgH}`);
   }
 
   #clientToStage(clientX, clientY) {
@@ -571,7 +640,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
   }
 
-  #redrawAllEdges() {
+  #redrawAllEdges(extraPoints = []) {
     const stageEl = this.element?.querySelector("[data-lumiel-board-stage]");
     if (!stageEl) return;
 
@@ -579,12 +648,14 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     for (const nodeEl of stageEl.querySelectorAll(".lumiel-board-node[data-node-id]")) {
       const id = nodeEl.dataset.nodeId;
       rects.set(id, {
-        x: parseFloat(nodeEl.style.left) || nodeEl.offsetLeft || 0,
-        y: parseFloat(nodeEl.style.top) || nodeEl.offsetTop || 0,
+        x: this.#readNodeCoord(nodeEl, "left", "offsetLeft"),
+        y: this.#readNodeCoord(nodeEl, "top", "offsetTop"),
         w: nodeEl.offsetWidth || 250,
         h: nodeEl.offsetHeight || 130
       });
     }
+
+    const edgePoints = Array.isArray(extraPoints) ? [...extraPoints] : [];
 
     for (const group of stageEl.querySelectorAll(".lumiel-edge-group[data-edge-id]")) {
       const fromRect = rects.get(group.dataset.from);
@@ -595,7 +666,15 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       const y1 = fromRect.y + fromRect.h / 2;
       const x2 = toRect.x;
       const y2 = toRect.y + toRect.h / 2;
+      const dx = Math.max(55, Math.abs(x2 - x1) * 0.48);
       const d = this.#buildBezierPath(x1, y1, x2, y2);
+
+      edgePoints.push(
+        { x: x1, y: y1 },
+        { x: x1 + dx, y: y1 },
+        { x: x2 - dx, y: y2 },
+        { x: x2, y: y2 }
+      );
 
       for (const pathEl of group.querySelectorAll("path")) {
         pathEl.setAttribute("d", d);
@@ -607,6 +686,8 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
         labelEl.style.top = `${Math.round((y1 + y2) / 2)}px`;
       }
     }
+
+    this.#fitEdgesSvgBounds(edgePoints);
   }
 
   #snapValue(val, snapActive = this.snapToGrid) {
@@ -704,8 +785,8 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
         event.preventDefault();
         const pt = this.#clientToStage(event.clientX, event.clientY);
         const snapActive = event.altKey ? !this.snapToGrid : this.snapToGrid;
-        const x = Math.max(20, Math.min(2500, this.#snapValue(pt.x - 125, snapActive)));
-        const y = Math.max(20, Math.min(1550, this.#snapValue(pt.y - 50, snapActive)));
+        const x = this.#snapValue(pt.x - 125, snapActive);
+        const y = this.#snapValue(pt.y - 50, snapActive);
         const isGmMode = Boolean(game.user?.isGM && this.boardMode === "gm");
 
         if (vaultId) {
@@ -805,7 +886,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       (event) => {
         event.preventDefault();
         const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
-        const nextScale = Math.max(0.45, Math.min(1.6, Number((this.viewport.scale * factor).toFixed(3))));
+        const nextScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number((this.viewport.scale * factor).toFixed(3))));
         if (nextScale === this.viewport.scale) return;
 
         const rect = viewportEl.getBoundingClientRect();
@@ -924,16 +1005,27 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     this.#cleanupPointerDrag?.();
     this.#isInteracting = true;
 
-    const x1 = (parseFloat(sourceCard.style.left) || sourceCard.offsetLeft || 0) + (sourceCard.offsetWidth || 250);
-    const y1 = (parseFloat(sourceCard.style.top) || sourceCard.offsetTop || 0) + (sourceCard.offsetHeight || 130) / 2;
+    const x1 = this.#readNodeCoord(sourceCard, "left", "offsetLeft") + (sourceCard.offsetWidth || 250);
+    const y1 = this.#readNodeCoord(sourceCard, "top", "offsetTop") + (sourceCard.offsetHeight || 130) / 2;
+    const expandPreviewBounds = (x2, y2) => {
+      const dx = Math.max(55, Math.abs(x2 - x1) * 0.48);
+      this.#redrawAllEdges([
+        { x: x1, y: y1 },
+        { x: x1 + dx, y: y1 },
+        { x: x2 - dx, y: y2 },
+        { x: x2, y: y2 }
+      ]);
+    };
     previewEl.hidden = false;
     previewEl.setAttribute("d", this.#buildBezierPath(x1, y1, x1 + 20, y1));
+    expandPreviewBounds(x1 + 20, y1);
 
     let hoveredCard = null;
 
     const onMove = (ev) => {
       const pt = this.#clientToStage(ev.clientX, ev.clientY);
       previewEl.setAttribute("d", this.#buildBezierPath(x1, y1, pt.x, pt.y));
+      expandPreviewBounds(pt.x, pt.y);
 
       const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.(".lumiel-board-node[data-node-id]");
       if (hoveredCard && hoveredCard !== hit) {
@@ -954,6 +1046,7 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       hoveredCard?.classList.remove("is-link-target");
       previewEl.hidden = true;
       previewEl.setAttribute("d", "");
+      this.#redrawAllEdges();
       this.#isInteracting = false;
       this.#cleanupPointerDrag = null;
     };
@@ -995,8 +1088,8 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     for (const id of dragIds) {
       const el = stageEl.querySelector(`.lumiel-board-node[data-node-id='${id}']`);
       if (!el) continue;
-      const origX = parseFloat(el.style.left) || el.offsetLeft || 0;
-      const origY = parseFloat(el.style.top) || el.offsetTop || 0;
+      const origX = this.#readNodeCoord(el, "left", "offsetLeft");
+      const origY = this.#readNodeCoord(el, "top", "offsetTop");
       items.push({ id, el, origX, origY, curX: origX, curY: origY });
     }
     if (items.length === 0) {
@@ -1021,14 +1114,14 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       const worldDx = rawDx / this.viewport.scale;
       const worldDy = rawDy / this.viewport.scale;
       const snapActive = ev.altKey ? !this.snapToGrid : this.snapToGrid;
-      const nextPrimaryX = Math.max(20, Math.min(2500, this.#snapValue(primary.origX + worldDx, snapActive)));
-      const nextPrimaryY = Math.max(20, Math.min(1550, this.#snapValue(primary.origY + worldDy, snapActive)));
+      const nextPrimaryX = this.#snapValue(primary.origX + worldDx, snapActive);
+      const nextPrimaryY = this.#snapValue(primary.origY + worldDy, snapActive);
       const stepX = nextPrimaryX - primary.origX;
       const stepY = nextPrimaryY - primary.origY;
 
       for (const item of items) {
-        item.curX = Math.max(20, Math.min(2500, Math.round(item.origX + stepX)));
-        item.curY = Math.max(20, Math.min(1550, Math.round(item.origY + stepY)));
+        item.curX = Math.round(item.origX + stepX);
+        item.curY = Math.round(item.origY + stepY);
         item.el.style.left = `${item.curX}px`;
         item.el.style.top = `${item.curY}px`;
       }
@@ -1112,8 +1205,8 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
 
       const nextSet = new Set(baseSelection);
       for (const el of stageEl.querySelectorAll(".lumiel-board-node[data-node-id]")) {
-        const nx = parseFloat(el.style.left) || el.offsetLeft || 0;
-        const ny = parseFloat(el.style.top) || el.offsetTop || 0;
+        const nx = this.#readNodeCoord(el, "left", "offsetLeft");
+        const ny = this.#readNodeCoord(el, "top", "offsetTop");
         const nw = el.offsetWidth || 250;
         const nh = el.offsetHeight || 130;
         const intersects = !(nx + nw < minX || nx > maxX || ny + nh < minY || ny > maxY);
@@ -1696,8 +1789,11 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
       });
     } else {
       const action = isGmMode ? "addGmNode" : "addPlayerNode";
+      const slot = this.#getViewportCenterSlot();
       await mutateInvestigation(action, {
         investigationId: this.investigationId,
+        nearX: slot.x,
+        nearY: slot.y,
         ...result
       });
     }
@@ -1907,9 +2003,12 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     const clueId = target.dataset.clueId;
     if (!clueId) return;
     const isGmMode = Boolean(game.user?.isGM && this.boardMode === "gm");
+    const slot = this.#getViewportCenterSlot();
     const res = await mutateInvestigation(isGmMode ? "addGmNode" : "addPlayerNode", {
       investigationId: this.investigationId,
-      clueId
+      clueId,
+      nearX: slot.x,
+      nearY: slot.y
     });
     if (res?.existingNodeId) {
       ui.notifications?.info(game.i18n.localize("LUMIEL.Notifications.InvestigationClueAlreadyPlaced"));
@@ -1980,10 +2079,13 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
     const vaultId = target.dataset.vaultId;
     if (!vaultId) return;
     const isGmMode = Boolean(game.user?.isGM && this.boardMode === "gm");
+    const slot = this.#getViewportCenterSlot();
     const res = await mutateInvestigation("placeVaultItemOnBoard", {
       investigationId: this.investigationId,
       vaultId,
-      boardTarget: isGmMode ? "gm" : "player"
+      boardTarget: isGmMode ? "gm" : "player",
+      nearX: slot.x,
+      nearY: slot.y
     });
     if (res?.existingNodeId) {
       ui.notifications?.info(game.i18n.localize("LUMIEL.Notifications.InvestigationClueAlreadyPlaced"));
@@ -2251,17 +2353,57 @@ export class InvestigationBoardApp extends HandlebarsApplicationMixin(Applicatio
   }
 
   static async #onResetViewport() {
-    this.viewport = { x: 30, y: 20, scale: 1 };
+    const viewportEl = this.element?.querySelector("[data-lumiel-board-viewport]");
+    const nodeEls = Array.from(this.element?.querySelectorAll(".lumiel-board-node[data-node-id]") ?? []);
+    if (!viewportEl || nodeEls.length === 0) {
+      this.viewport = { x: 30, y: 20, scale: 1 };
+      this.#applyViewportTransform();
+      return;
+    }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const el of nodeEls) {
+      const nx = this.#readNodeCoord(el, "left", "offsetLeft");
+      const ny = this.#readNodeCoord(el, "top", "offsetTop");
+      const nw = el.offsetWidth || 252;
+      const nh = el.offsetHeight || 130;
+      if (nx < minX) minX = nx;
+      if (ny < minY) minY = ny;
+      if (nx + nw > maxX) maxX = nx + nw;
+      if (ny + nh > maxY) maxY = ny + nh;
+    }
+
+    const rect = viewportEl.getBoundingClientRect();
+    const margin = 60;
+    const contentW = Math.max(1, maxX - minX);
+    const contentH = Math.max(1, maxY - minY);
+    const availW = Math.max(100, rect.width - margin * 2);
+    const availH = Math.max(100, rect.height - margin * 2);
+    const scale = Math.max(
+      MIN_ZOOM,
+      Math.min(1, Number(Math.min(availW / contentW, availH / contentH).toFixed(3)))
+    );
+
+    const centerX = (minX + maxX) / 2;
+    const centerY = (minY + maxY) / 2;
+    this.viewport = {
+      x: Math.round(rect.width / 2 - centerX * scale),
+      y: Math.round(rect.height / 2 - centerY * scale),
+      scale
+    };
     this.#applyViewportTransform();
   }
 
   static async #onZoomIn() {
-    this.viewport.scale = Math.min(1.6, Number((this.viewport.scale + 0.12).toFixed(2)));
+    this.viewport.scale = Math.min(MAX_ZOOM, Number((this.viewport.scale + 0.12).toFixed(2)));
     this.#applyViewportTransform();
   }
 
   static async #onZoomOut() {
-    this.viewport.scale = Math.max(0.45, Number((this.viewport.scale - 0.12).toFixed(2)));
+    this.viewport.scale = Math.max(MIN_ZOOM, Number((this.viewport.scale - 0.12).toFixed(2)));
     this.#applyViewportTransform();
   }
 }
