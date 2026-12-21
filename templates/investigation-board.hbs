@@ -99,8 +99,21 @@
   {{#if activeInv}}
     {{#if isGmMode}}
       <div class="lumiel-gm-secret-banner">
-        <i class="fa-solid fa-user-secret"></i>
-        <span>{{localize "LUMIEL.Investigation.GmSecretBanner"}}</span>
+        <div class="lumiel-gm-secret-banner-left">
+          <i class="fa-solid fa-user-secret"></i>
+          <span>{{localize "LUMIEL.Investigation.GmSecretBanner"}}</span>
+          <span class="lumiel-gm-layer-stats">
+            <span class="lumiel-layer-pill is-player"><i class="fa-solid fa-eye"></i> {{localize "LUMIEL.Investigation.PlayerLayerShort"}} : {{gmPlayerBaseCount}}</span>
+            <span class="lumiel-layer-pill is-secret"><i class="fa-solid fa-eye-slash"></i> {{localize "LUMIEL.Investigation.GmSecretLayerShort"}} : {{gmSecretNodesCount}}</span>
+          </span>
+        </div>
+        <button type="button"
+                class="lumiel-btn lumiel-btn-sm {{#if showPlayerOverlayInGm}}is-active-tool{{/if}}"
+                data-action="togglePlayerOverlayInGm"
+                title="{{localize 'LUMIEL.Investigation.TogglePlayerOverlayHint'}}">
+          <i class="fa-solid {{#if showPlayerOverlayInGm}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
+          {{#if showPlayerOverlayInGm}}{{localize "LUMIEL.Investigation.HidePlayerLayerButton"}}{{else}}{{localize "LUMIEL.Investigation.ShowPlayerLayerButton"}}{{/if}}
+        </button>
       </div>
     {{else if activeInv.summary}}
       <div class="lumiel-inv-summary-strip">
@@ -460,14 +473,17 @@
               </defs>
 
               {{#each boardEdges as |edge|}}
-                <g class="lumiel-edge-group {{edge.styleClass}}"
+                <g class="lumiel-edge-group {{edge.styleClass}} {{#if edge.isPlayerLayer}}is-player-layer-edge{{/if}} {{#if edge.isGmSecretEdge}}is-gm-secret-edge{{/if}}"
                    data-edge-id="{{edge.id}}"
+                   data-edge-key="{{edge.edgeKey}}"
                    data-from="{{edge.from}}"
                    data-to="{{edge.to}}">
-                  <path class="lumiel-edge-hit"
-                        d="M 0 0 L 10 10"
-                        data-action="editEdge"
-                        data-edge-id="{{edge.id}}" />
+                  {{#if edge.canEditEdge}}
+                    <path class="lumiel-edge-hit"
+                          d="M 0 0 L 10 10"
+                          data-action="editEdge"
+                          data-edge-id="{{edge.id}}" />
+                  {{/if}}
                   <path class="lumiel-edge-path"
                         d="M 0 0 L 10 10"
                         marker-end="url(#lumiel-arrow-{{edge.style}})" />
@@ -480,14 +496,24 @@
             {{!-- Étiquettes manille sur les fils --}}
             <div class="lumiel-edge-labels-layer">
               {{#each boardEdges as |edge|}}
-                <button type="button"
-                        class="lumiel-edge-label {{edge.styleClass}} {{#unless edge.label}}is-empty{{/unless}}"
+                {{#if edge.showLabelButton}}
+                  <button type="button"
+                          class="lumiel-edge-label {{edge.styleClass}} {{#if edge.isGmSecretEdge}}is-gm-secret-edge{{/if}} {{#unless edge.label}}is-empty{{/unless}}"
+                          style="--lumiel-edge-color: {{edge.color}};"
+                          data-action="editEdge"
+                          data-edge-id="{{edge.id}}"
+                          data-edge-key="{{edge.edgeKey}}"
+                          title="{{localize 'LUMIEL.Investigation.EditEdgeHint'}}">
+                    {{#if edge.isGmSecretEdge}}<i class="fa-solid fa-eye-slash lumiel-edge-secret-ico"></i> {{/if}}{{#if edge.label}}{{edge.label}}{{else}}<i class="fa-solid fa-ellipsis"></i>{{/if}}
+                  </button>
+                {{else if edge.showReadonlyLabel}}
+                  <span class="lumiel-edge-label {{edge.styleClass}} is-player-layer-edge is-readonly"
                         style="--lumiel-edge-color: {{edge.color}};"
-                        data-action="editEdge"
-                        data-edge-id="{{edge.id}}"
-                        title="{{localize 'LUMIEL.Investigation.EditEdgeHint'}}">
-                  {{#if edge.label}}{{edge.label}}{{else}}<i class="fa-solid fa-ellipsis"></i>{{/if}}
-                </button>
+                        data-edge-key="{{edge.edgeKey}}"
+                        title="{{localize 'LUMIEL.Investigation.PlayerLayerEdgeHint'}}">
+                    {{edge.label}}
+                  </span>
+                {{/if}}
               {{/each}}
             </div>
 
@@ -496,14 +522,24 @@
 
             {{!-- Fiches épinglées sur le tableau unique --}}
             {{#each boardNodes as |node|}}
-              <article class="lumiel-board-node is-kind-{{node.kind}} {{node.nodeCategoryClass}} {{node.verdictClass}} {{#if node.isPortraitCard}}is-portrait-card{{/if}} {{#if node.hasCustomHeight}}has-custom-height{{/if}} {{#if node.isMerged}}is-merged{{/if}} {{#if node.isLinkingSource}}is-linking-source{{/if}} {{#if node.isMergingSource}}is-merging-source{{/if}} {{#if node.isOfficialClue}}is-official-node{{/if}} {{#if node.isSelected}}is-selected{{/if}}"
+              <article class="lumiel-board-node is-kind-{{node.kind}} {{node.nodeCategoryClass}} {{node.verdictClass}} {{#if node.isPortraitCard}}is-portrait-card{{/if}} {{#if node.hasCustomHeight}}has-custom-height{{/if}} {{#if node.isMerged}}is-merged{{/if}} {{#if node.isLinkingSource}}is-linking-source{{/if}} {{#if node.isMergingSource}}is-merging-source{{/if}} {{#if node.isOfficialClue}}is-official-node{{/if}} {{#if node.isSelected}}is-selected{{/if}} {{#if node.isPlayerLayer}}is-player-layer-node{{/if}} {{#if node.isGmSecretNode}}is-gm-secret-node{{/if}}"
                        data-node-id="{{node.id}}"
+                       data-player-layer="{{#if node.isPlayerLayer}}1{{else}}0{{/if}}"
                        style="left: {{node.x}}px; top: {{node.y}}px; {{#if node.width}}width: {{node.width}}px; {{/if}}{{#if node.height}}height: {{node.height}}px; {{/if}}--lumiel-node-color: {{node.accentColor}};">
                 <span class="lumiel-port lumiel-port-in" data-port="in" title="{{localize 'LUMIEL.Investigation.PortInHint'}}"></span>
                 <span class="lumiel-port lumiel-port-out" data-port="out" title="{{localize 'LUMIEL.Investigation.PortOutHint'}}"></span>
 
                 <header class="lumiel-node-header">
                   <div class="lumiel-node-badge-row">
+                    {{#if node.isPlayerLayer}}
+                      <span class="lumiel-node-layer-pill is-player" title="{{localize 'LUMIEL.Investigation.PlayerLayerNodeHint'}}">
+                        <i class="fa-solid fa-eye"></i> {{localize "LUMIEL.Investigation.PlayerLayerShort"}}
+                      </span>
+                    {{else if node.isGmSecretNode}}
+                      <span class="lumiel-node-layer-pill is-secret" title="{{localize 'LUMIEL.Investigation.GmSecretNodeHint'}}">
+                        <i class="fa-solid fa-eye-slash"></i> {{localize "LUMIEL.Investigation.GmSecretLayerShort"}}
+                      </span>
+                    {{/if}}
                     <span class="lumiel-node-kind-badge">
                       <i class="{{node.kindIcon}}"></i> {{node.kindBadge}}
                     </span>
@@ -526,18 +562,24 @@
                   </div>
 
                   <div class="lumiel-node-head-tools">
-                    {{#if ../canEditBoard}}
+                    {{#if node.canLinkNode}}
                       <button type="button" class="lumiel-node-icon-btn" data-action="startLinkFromNode" data-node-id="{{node.id}}" title="{{localize 'LUMIEL.Investigation.LinkFromNodeHint'}}">
                         <i class="fa-solid fa-link"></i>
                       </button>
+                    {{/if}}
+                    {{#if node.canMergeNode}}
                       <button type="button" class="lumiel-node-icon-btn" data-action="startMergeFromNode" data-node-id="{{node.id}}" title="{{localize 'LUMIEL.Investigation.MergeFromNodeHint'}}">
                         <i class="fa-solid fa-layer-group"></i>
                       </button>
+                    {{/if}}
+                    {{#if node.canUnmergeNode}}
                       {{#if node.isMerged}}
                         <button type="button" class="lumiel-node-icon-btn" data-action="unmergeAllNodes" data-node-id="{{node.id}}" title="{{localize 'LUMIEL.Investigation.UnmergeAllHint'}}">
                           <i class="fa-solid fa-object-ungroup"></i>
                         </button>
                       {{/if}}
+                    {{/if}}
+                    {{#if node.canEditNode}}
                       <button type="button" class="lumiel-node-icon-btn" data-action="editNode" data-node-id="{{node.id}}" title="{{localize 'LUMIEL.Investigation.EditNodeHint'}}">
                         <i class="fa-solid fa-pen"></i>
                       </button>
@@ -603,7 +645,7 @@
                             {{#if sub.verdictBadgeLabel}}
                               <span class="lumiel-node-verdict-pill {{sub.verdictClass}}">{{sub.verdictBadgeLabel}}</span>
                             {{/if}}
-                            {{#if ../../canEditBoard}}
+                            {{#if node.canUnmergeNode}}
                               <button type="button"
                                       class="lumiel-node-icon-btn lumiel-merged-detach-btn"
                                       data-action="unmergeSingleNode"
@@ -695,10 +737,15 @@
                         </button>
                       {{/if}}
                     {{/if}}
+                    {{#if node.canRevealSecretCard}}
+                      <button type="button" class="lumiel-btn lumiel-btn-primary lumiel-btn-sm" data-action="revealGmNodeToPlayers" data-node-id="{{node.id}}" title="{{localize 'LUMIEL.Investigation.RevealSecretCardHint'}}">
+                        <i class="fa-solid fa-eye"></i> {{localize "LUMIEL.Investigation.RevealButton"}}
+                      </button>
+                    {{/if}}
                   </footer>
                 {{/if}}
 
-                {{#if ../canEditBoard}}
+                {{#if node.canResizeNode}}
                   <span class="lumiel-node-resize-handle"
                         data-lumiel-resize-handle
                         title="{{localize 'LUMIEL.Investigation.ResizeNodeHint'}}"></span>

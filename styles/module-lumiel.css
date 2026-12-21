@@ -2712,11 +2712,53 @@
   }
 
   .lumiel-gm-secret-banner {
+    justify-content: space-between;
+    flex-wrap: wrap;
     background: linear-gradient(90deg, rgba(88, 28, 135, 0.65), rgba(146, 64, 14, 0.45));
     border: 1px solid rgba(192, 132, 252, 0.78);
     color: #f5d0fe;
     font-weight: 700;
     letter-spacing: 0.03em;
+  }
+
+  .lumiel-gm-secret-banner-left {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+  }
+
+  .lumiel-gm-layer-stats {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    flex-wrap: wrap;
+  }
+
+  .lumiel-layer-pill,
+  .lumiel-node-layer-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22rem;
+    padding: 0.08rem 0.38rem;
+    border-radius: 3px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+  }
+
+  .lumiel-layer-pill.is-player,
+  .lumiel-node-layer-pill.is-player {
+    background: rgba(245, 230, 200, 0.9);
+    color: #5c340b;
+    border: 1px solid rgba(180, 122, 34, 0.65);
+  }
+
+  .lumiel-layer-pill.is-secret,
+  .lumiel-node-layer-pill.is-secret {
+    background: rgba(88, 28, 135, 0.72);
+    color: #f5d0fe;
+    border: 1px solid rgba(192, 132, 252, 0.75);
   }
 
   .lumiel-inv-summary-strip {
@@ -3397,6 +3439,39 @@
     padding: 0.08rem 0.34rem;
   }
 
+  .lumiel-edge-group.is-player-layer-edge {
+    opacity: 0.72;
+  }
+
+  .lumiel-edge-group.is-player-layer-edge:hover .lumiel-edge-path {
+    stroke-width: 3px;
+    filter: drop-shadow(0 3px 3px rgba(24, 8, 2, 0.58));
+  }
+
+  .lumiel-edge-label.is-player-layer-edge.is-readonly {
+    pointer-events: none;
+    opacity: 0.85;
+    cursor: default;
+  }
+
+  .lumiel-edge-label.is-gm-secret-edge {
+    background: #2b1d3d;
+    border-color: #a855f7;
+    border-left-color: var(--lumiel-edge-color, #c084fc);
+    color: #f5d0fe;
+  }
+
+  .lumiel-edge-label.is-gm-secret-edge:hover {
+    background: #3b2654;
+    border-color: #e9d5ff;
+    color: #ffffff;
+  }
+
+  .lumiel-edge-secret-ico {
+    font-size: 0.62rem;
+    color: #e9d5ff;
+  }
+
   .lumiel-edge-label:hover {
     opacity: 1;
     border-color: #b91c1c;
@@ -3485,19 +3560,30 @@
     border: 2px solid #dc2626;
   }
 
-  .lumiel-investigation-shell.is-gm-secret-mode .lumiel-board-node {
-    background: linear-gradient(175deg, #2b2038 0%, #1e1629 100%);
-    border-color: rgba(192, 132, 252, 0.45);
-    color: #f3e8ff;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.58);
+  .lumiel-board-node.is-player-layer-node {
+    cursor: default;
   }
 
-  .lumiel-investigation-shell.is-gm-secret-mode .lumiel-node-title {
+  .lumiel-board-node.is-gm-secret-node {
+    background: linear-gradient(175deg, #2b2038 0%, #1e1629 100%);
+    border: 1px dashed rgba(192, 132, 252, 0.72);
+    border-top: 3px solid var(--lumiel-node-color, #a855f7);
+    color: #f3e8ff;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.58), 0 0 12px rgba(168, 85, 247, 0.22);
+  }
+
+  .lumiel-board-node.is-gm-secret-node .lumiel-node-title {
     color: #ffffff;
   }
 
-  .lumiel-investigation-shell.is-gm-secret-mode .lumiel-node-text {
+  .lumiel-board-node.is-gm-secret-node .lumiel-node-text {
     color: #e2d4f5;
+  }
+
+  .lumiel-board-node.is-gm-secret-node .lumiel-node-player-notes {
+    color: #fde68a;
+    background: rgba(245, 158, 11, 0.16);
+    border-left-color: #f59e0b;
   }
 
   .lumiel-board-node.is-dragging {
@@ -3577,7 +3663,7 @@
     border: 1px solid rgba(92, 62, 34, 0.24);
   }
 
-  .lumiel-investigation-shell.is-gm-secret-mode .lumiel-node-kind-badge {
+  .lumiel-board-node.is-gm-secret-node .lumiel-node-kind-badge {
     background: rgba(15, 10, 24, 0.72);
     border-color: rgba(192, 132, 252, 0.32);
   }
@@ -3683,7 +3769,7 @@
     overflow: hidden;
   }
 
-  .lumiel-investigation-shell.is-gm-secret-mode .lumiel-node-portrait-frame {
+  .lumiel-board-node.is-gm-secret-node .lumiel-node-portrait-frame {
     background: #140e1f;
     border-color: rgba(192, 132, 252, 0.42);
   }
@@ -3786,7 +3872,7 @@
     border: 1px solid rgba(14, 165, 233, 0.55);
   }
 
-  .lumiel-investigation-shell.is-gm-secret-mode .lumiel-node-merged-pill {
+  .lumiel-board-node.is-gm-secret-node .lumiel-node-merged-pill {
     background: rgba(56, 189, 248, 0.2);
     color: #bae6fd;
     border-color: rgba(56, 189, 248, 0.55);
@@ -3801,7 +3887,7 @@
       10px 14px 24px rgba(24, 12, 4, 0.52);
   }
 
-  .lumiel-investigation-shell.is-gm-secret-mode .lumiel-board-node.is-merged {
+  .lumiel-board-node.is-gm-secret-node.is-merged {
     box-shadow:
       4px 4px 0 -1px #241a31,
       4px 4px 0 0 rgba(192, 132, 252, 0.38),
@@ -3825,7 +3911,7 @@
     border-top: 2px dashed rgba(92, 62, 34, 0.34);
   }
 
-  .lumiel-investigation-shell.is-gm-secret-mode .lumiel-merged-sections {
+  .lumiel-board-node.is-gm-secret-node .lumiel-merged-sections {
     border-top-color: rgba(192, 132, 252, 0.38);
   }
 
@@ -3840,7 +3926,7 @@
     border-left: 3px solid var(--lumiel-sub-color, #b45309);
   }
 
-  .lumiel-investigation-shell.is-gm-secret-mode .lumiel-merged-section {
+  .lumiel-board-node.is-gm-secret-node .lumiel-merged-section {
     background: rgba(17, 11, 26, 0.62);
     border-color: rgba(192, 132, 252, 0.28);
   }
@@ -3919,7 +4005,7 @@
     );
   }
 
-  .lumiel-investigation-shell.is-gm-secret-mode .lumiel-node-resize-handle {
+  .lumiel-board-node.is-gm-secret-node .lumiel-node-resize-handle {
     background: linear-gradient(
       135deg,
       transparent 0%,
@@ -3972,7 +4058,7 @@
     padding-top: 0.24rem;
   }
 
-  .lumiel-investigation-shell.is-gm-secret-mode .lumiel-node-author-stamp {
+  .lumiel-board-node.is-gm-secret-node .lumiel-node-author-stamp {
     color: #c4b5fd;
     border-top-color: rgba(192, 132, 252, 0.24);
   }

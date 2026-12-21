@@ -248,7 +248,11 @@ export function getExpectedClueIdsForGmConclusion(investigation, gmConclusionNod
   }
 
   const gmBoard = investigation.gmBoard ?? { nodes: [], edges: [] };
-  const gmNodeMap = new Map((gmBoard.nodes ?? []).map((n) => [n.id, n]));
+  const playerBoard = investigation.playerBoard ?? { nodes: [], edges: [] };
+  const gmNodeMap = new Map([
+    ...(playerBoard.nodes ?? []).map((n) => [n.id, n]),
+    ...(gmBoard.nodes ?? []).map((n) => [n.id, n])
+  ]);
   const visited = new Set([gmConclusionNode.id]);
   const queue = [{ id: gmConclusionNode.id, depth: 0 }];
 
@@ -262,6 +266,11 @@ export function getExpectedClueIdsForGmConclusion(investigation, gmConclusionNod
       const ancestor = gmNodeMap.get(edge.from);
       if (ancestor?.clueId && validClueIds.has(ancestor.clueId)) {
         result.add(ancestor.clueId);
+      }
+      for (const sub of ancestor?.mergedItems ?? []) {
+        if (sub?.clueId && validClueIds.has(sub.clueId)) {
+          result.add(sub.clueId);
+        }
       }
       queue.push({ id: edge.from, depth: depth + 1 });
     }
@@ -555,10 +564,10 @@ function restoreNodeFromSnapshot(item, hostNode, board) {
   return node;
 }
 
-function mutateAddEdge(board, { from, to, label = "", style = "link" }) {
+function mutateAddEdge(board, { from, to, label = "", style = "link", hideEmptyBadge = false }, validNodes = board.nodes) {
   if (!from || !to || from === to) return null;
-  const hasFrom = board.nodes.some((n) => n.id === from);
-  const hasTo = board.nodes.some((n) => n.id === to);
+  const hasFrom = validNodes.some((n) => n.id === from);
+  const hasTo = validNodes.some((n) => n.id === to);
   if (!hasFrom || !hasTo) return null;
 
   const duplicate = board.edges.some((e) => e.from === from && e.to === to);
@@ -569,17 +578,19 @@ function mutateAddEdge(board, { from, to, label = "", style = "link" }) {
     from,
     to,
     label: String(label ?? "").trim().slice(0, 140),
-    style: VALID_EDGE_STYLES.has(style) ? style : "link"
+    style: VALID_EDGE_STYLES.has(style) ? style : "link",
+    hideEmptyBadge: Boolean(hideEmptyBadge)
   };
   board.edges.push(edge);
   return edge;
 }
 
-function mutateUpdateEdge(board, { edgeId, label, style }) {
+function mutateUpdateEdge(board, { edgeId, label, style, hideEmptyBadge }) {
   const edge = board.edges.find((e) => e.id === edgeId);
   if (!edge) return null;
   if (label !== undefined) edge.label = String(label ?? "").trim().slice(0, 140);
   if (style !== undefined && VALID_EDGE_STYLES.has(style)) edge.style = style;
+  if (hideEmptyBadge !== undefined) edge.hideEmptyBadge = Boolean(hideEmptyBadge);
   return edge;
 }
 
@@ -638,7 +649,7 @@ function broadcastInvestigationAlert(alert) {
   });
 }
 
-function buildNodeFromPayload(data, board, actingUser, clueDoc = null) {
+function buildNodeFromPayload(data, board, actingUser, clueDoc = null, occupiedNodes = board.nodes) {
   const kind = clueDoc
     ? "clue"
     : (VALID_NODE_KINDS.has(data.kind) ? data.kind : "clue");
@@ -649,8 +660,8 @@ function buildNodeFromPayload(data, board, actingUser, clueDoc = null) {
         y: sanitizeCoord(data.y, defaults.y)
       }
     : data.nearX !== undefined && data.nearY !== undefined
-      ? findFirstFreeSlot(board.nodes, sanitizeCoord(data.nearX, defaults.x), sanitizeCoord(data.nearY, defaults.y))
-      : findFirstFreeSlot(board.nodes, defaults.x, defaults.y);
+      ? findFirstFreeSlot(occupiedNodes, sanitizeCoord(data.nearX, defaults.x), sanitizeCoord(data.nearY, defaults.y))
+      : findFirstFreeSlot(occupiedNodes, defaults.x, defaults.y);
 
   const catInfo = getClueCategoryInfo(clueDoc?.category ?? data.category);
   const node = {
@@ -924,13 +935,30 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
         break;
       }
 
+      if (boardTarget === "gm") {
+        const existingOnPlayer = findNodeContainingClue(inv.playerBoard, clue.id);
+        if (existingOnPlayer) {
+          resultExtra = {
+            existingNodeId: existingOnPlayer.id,
+            existingOnPlayerBoard: true,
+            node: existingOnPlayer,
+            clue
+          };
+          break;
+        }
+      }
+
+      const occupiedNodes = boardTarget === "gm"
+        ? [...inv.playerBoard.nodes, ...inv.gmBoard.nodes]
+        : board.nodes;
       const node = buildNodeFromPayload(
         data.x !== undefined && data.y !== undefined
           ? { x: data.x, y: data.y }
           : (data.nearX !== undefined && data.nearY !== undefined ? { nearX: data.nearX, nearY: data.nearY } : {}),
         board,
         actingUser,
-        clue
+        clue,
+        occupiedNodes
       );
       board.nodes.push(node);
       if (boardTarget === "player") {
@@ -1031,9 +1059,10 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
         inv.clues.push(clue);
         resultExtra.clue = clue;
 
+        const targetBoardType = isActingGM && data.boardTarget === "gm" ? "gm" : "player";
         const shouldAutoPlace = isPlayerAction
           ? data.alsoPlaceOnBoard !== false
-          : (clue.revealed && Boolean(data.alsoPlaceOnBoard));
+          : (Boolean(data.alsoPlaceOnBoard) && (targetBoardType === "gm" || clue.revealed));
         if (shouldAutoPlace) {
           const placePayload =
             data.x !== undefined && data.y !== undefined
@@ -1041,9 +1070,12 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
               : data.nearX !== undefined && data.nearY !== undefined
                 ? { nearX: data.nearX, nearY: data.nearY }
                 : { nearX: 410, nearY: 85 };
-          const targetBoard = isActingGM && data.boardTarget === "gm" ? inv.gmBoard : inv.playerBoard;
+          const targetBoard = targetBoardType === "gm" ? inv.gmBoard : inv.playerBoard;
+          const occupiedNodes = targetBoardType === "gm"
+            ? [...inv.playerBoard.nodes, ...inv.gmBoard.nodes]
+            : targetBoard.nodes;
           targetBoard.nodes.push(
-            buildNodeFromPayload(placePayload, targetBoard, actingUser, clue)
+            buildNodeFromPayload(placePayload, targetBoard, actingUser, clue, occupiedNodes)
           );
         }
 
@@ -1071,15 +1103,31 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
 
       const deletedCat = getClueCategoryInfo(existing.category);
       inv.clues = inv.clues.filter((c) => c.id !== clueId);
+      const allRemovedIds = new Set();
       for (const board of [inv.playerBoard, inv.gmBoard]) {
-        const removedIds = new Set(board.nodes.filter((n) => n.clueId === clueId).map((n) => n.id));
+        const removedIds = new Set();
+        for (const n of board.nodes) {
+          if (n.clueId === clueId) {
+            removedIds.add(n.id);
+            allRemovedIds.add(n.id);
+            for (const m of n.mergedItems ?? []) {
+              if (m?.id) allRemovedIds.add(m.id);
+            }
+          }
+        }
         if (removedIds.size > 0) {
           board.nodes = board.nodes.filter((n) => !removedIds.has(n.id));
           board.edges = board.edges.filter((e) => !removedIds.has(e.from) && !removedIds.has(e.to));
         }
         for (const node of board.nodes) {
           if (Array.isArray(node.mergedItems) && node.mergedItems.length > 0) {
-            const nextMerged = node.mergedItems.filter((m) => m?.clueId !== clueId);
+            const nextMerged = node.mergedItems.filter((m) => {
+              if (m?.clueId === clueId) {
+                if (m?.id) allRemovedIds.add(m.id);
+                return false;
+              }
+              return true;
+            });
             if (nextMerged.length > 0) {
               node.mergedItems = nextMerged;
             } else {
@@ -1087,6 +1135,15 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
             }
           }
         }
+      }
+      if (allRemovedIds.size > 0) {
+        inv.gmBoard.edges = inv.gmBoard.edges.filter(
+          (e) =>
+            !allRemovedIds.has(e.from) &&
+            !allRemovedIds.has(e.to) &&
+            !allRemovedIds.has(e.mergedOrigin?.from) &&
+            !allRemovedIds.has(e.mergedOrigin?.to)
+        );
       }
       for (const gmNode of inv.gmBoard.nodes) {
         if (Array.isArray(gmNode.expectedClueIds)) {
@@ -1168,9 +1225,23 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           resultExtra = { existingNodeId: existingNode.id, node: existingNode };
           break;
         }
+        if (boardTarget === "gm") {
+          const existingOnPlayer = findNodeContainingClue(inv.playerBoard, clueDoc.id);
+          if (existingOnPlayer) {
+            resultExtra = {
+              existingNodeId: existingOnPlayer.id,
+              existingOnPlayerBoard: true,
+              node: existingOnPlayer
+            };
+            break;
+          }
+        }
       }
 
-      const node = buildNodeFromPayload(data, board, actingUser, clueDoc);
+      const occupiedNodes = boardTarget === "gm"
+        ? [...inv.playerBoard.nodes, ...inv.gmBoard.nodes]
+        : board.nodes;
+      const node = buildNodeFromPayload(data, board, actingUser, clueDoc, occupiedNodes);
       if (boardTarget === "gm" && node.kind === "conclusion") {
         const verdictInfo = getVerdictTypeInfo(data.verdictType);
         node.verdictType = verdictInfo.id;
@@ -1405,7 +1476,8 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           from: edge.mergedOrigin?.from ?? edge.from,
           to: edge.mergedOrigin?.to ?? edge.to,
           label: edge.label ?? "",
-          style: edge.style ?? "link"
+          style: edge.style ?? "link",
+          hideEmptyBadge: Boolean(edge.hideEmptyBadge)
         };
         const newFrom = fromAbs ? hostNode.id : edge.from;
         const newTo = toAbs ? hostNode.id : edge.to;
@@ -1436,6 +1508,17 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       board.nodes = board.nodes.filter((n) => !absorbedIdSet.has(n.id));
 
       if (boardTarget === "player") {
+        for (const gmEdge of inv.gmBoard.edges) {
+          const fromAbs = absorbedIdSet.has(gmEdge.from);
+          const toAbs = absorbedIdSet.has(gmEdge.to);
+          if (!fromAbs && !toAbs) continue;
+          const origin = { ...(gmEdge.mergedOrigin ?? {}) };
+          if (fromAbs && !origin.from) origin.from = gmEdge.from;
+          if (toAbs && !origin.to) origin.to = gmEdge.to;
+          if (fromAbs) gmEdge.from = hostNode.id;
+          if (toAbs) gmEdge.to = hostNode.id;
+          gmEdge.mergedOrigin = origin;
+        }
         const summary =
           absorbedNodes.length === 1
             ? `a fusionné « ${hostNode.title} » + « ${absorbedNodes[0].title} »`
@@ -1499,8 +1582,26 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           delete edge.mergedOrigin;
         }
       }
+      if (boardTarget === "player") {
+        for (const gmEdge of inv.gmBoard.edges) {
+          if (gmEdge.mergedOrigin?.from && restoreIdSet.has(gmEdge.mergedOrigin.from)) {
+            gmEdge.from = gmEdge.mergedOrigin.from;
+            delete gmEdge.mergedOrigin.from;
+          }
+          if (gmEdge.mergedOrigin?.to && restoreIdSet.has(gmEdge.mergedOrigin.to)) {
+            gmEdge.to = gmEdge.mergedOrigin.to;
+            delete gmEdge.mergedOrigin.to;
+          }
+          if (gmEdge.mergedOrigin && Object.keys(gmEdge.mergedOrigin).length === 0) {
+            delete gmEdge.mergedOrigin;
+          }
+        }
+      }
 
-      const nodeIdSet = new Set(board.nodes.map((n) => n.id));
+      const nodeIdSet = new Set([
+        ...board.nodes.map((n) => n.id),
+        ...(boardTarget === "gm" ? inv.playerBoard.nodes.map((n) => n.id) : [])
+      ]);
       const seenSavedIds = new Set();
       for (const item of toRestore) {
         for (const se of item.savedEdges ?? []) {
@@ -1517,7 +1618,8 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
             from: effFrom,
             to: effTo,
             label: se.label ?? "",
-            style: VALID_EDGE_STYLES.has(se.style) ? se.style : "link"
+            style: VALID_EDGE_STYLES.has(se.style) ? se.style : "link",
+            hideEmptyBadge: Boolean(se.hideEmptyBadge)
           };
           const origin = {};
           if (remainingIds.has(se.from)) origin.from = se.from;
@@ -1561,8 +1663,20 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       }
       const deletedTitle = node.title;
       const wasClue = Boolean(node.clueId);
+      const removedIds = boardTarget === "player"
+        ? new Set([node.id, ...(node.mergedItems ?? []).map((m) => m?.id).filter(Boolean)])
+        : null;
       shouldSave = mutateDeleteNode(board, data.nodeId);
       if (shouldSave && boardTarget === "player") {
+        if (removedIds && removedIds.size > 0) {
+          inv.gmBoard.edges = inv.gmBoard.edges.filter(
+            (e) =>
+              !removedIds.has(e.from) &&
+              !removedIds.has(e.to) &&
+              !removedIds.has(e.mergedOrigin?.from) &&
+              !removedIds.has(e.mergedOrigin?.to)
+          );
+        }
         appendActivityLog(inv, {
           user: actingUser,
           actionType: "node_delete",
@@ -1581,7 +1695,10 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
     case "addGmEdge": {
       const boardTarget = action === "addGmEdge" ? "gm" : "player";
       const board = getTargetBoard(inv, boardTarget);
-      const edge = mutateAddEdge(board, data);
+      const validNodes = boardTarget === "gm"
+        ? [...inv.gmBoard.nodes, ...inv.playerBoard.nodes]
+        : board.nodes;
+      const edge = mutateAddEdge(board, data, validNodes);
       if (!edge) return { ok: false, reason: "invalid-edge" };
       if (boardTarget === "player") {
         const fromNode = board.nodes.find((n) => n.id === edge.from);
@@ -1741,6 +1858,82 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
       break;
     }
 
+    case "revealGmNodeToPlayers": {
+      if (!isActingGM) return { ok: false, error: "not-gm" };
+      const gmNodeIdx = inv.gmBoard.nodes.findIndex((n) => n.id === data.nodeId && n.kind !== "conclusion");
+      if (gmNodeIdx < 0) return { ok: false, reason: "node-not-found" };
+
+      const [gmNode] = inv.gmBoard.nodes.splice(gmNodeIdx, 1);
+
+      const clueIdsToReveal = new Set();
+      if (gmNode.clueId) clueIdsToReveal.add(gmNode.clueId);
+      for (const sub of gmNode.mergedItems ?? []) {
+        if (sub?.clueId) clueIdsToReveal.add(sub.clueId);
+      }
+      for (const clue of inv.clues) {
+        if (clueIdsToReveal.has(clue.id) && !clue.revealed) {
+          clue.revealed = true;
+          if (!clue.revealedAt) clue.revealedAt = Date.now();
+        }
+      }
+
+      let existingPlayer = inv.playerBoard.nodes.find((n) => n.id === gmNode.id) ?? null;
+      if (!existingPlayer && gmNode.clueId) {
+        existingPlayer = findNodeContainingClue(inv.playerBoard, gmNode.clueId);
+      }
+
+      let promotedNode = existingPlayer;
+      if (existingPlayer) {
+        const nextGmEdges = [];
+        for (const edge of inv.gmBoard.edges) {
+          const from = edge.from === gmNode.id ? existingPlayer.id : edge.from;
+          const to = edge.to === gmNode.id ? existingPlayer.id : edge.to;
+          if (from === to) continue;
+          if (nextGmEdges.some((ex) => ex.from === from && ex.to === to)) continue;
+          edge.from = from;
+          edge.to = to;
+          nextGmEdges.push(edge);
+        }
+        inv.gmBoard.edges = nextGmEdges;
+      } else {
+        promotedNode = foundry.utils.deepClone(gmNode);
+        delete promotedNode.verdictType;
+        delete promotedNode.expectedClueIds;
+        delete promotedNode.minMatchCount;
+        delete promotedNode.revealedToPlayers;
+        delete promotedNode.revealedPlayerNodeId;
+        promotedNode.updatedBy = actingUser?.id ?? "";
+        promotedNode.updatedByName = actingUser?.name ?? "MJ";
+        promotedNode.updatedAt = Date.now();
+        inv.playerBoard.nodes.push(promotedNode);
+      }
+
+      appendActivityLog(inv, {
+        user: actingUser,
+        actionType: "node_reveal",
+        summary: `a dévoilé « ${gmNode.title} » sur le tableau`,
+        icon: "fa-solid fa-eye",
+        color: "#059669",
+        visibility: "all"
+      });
+
+      if (inv.visibleToPlayers) {
+        broadcastInvestigationAlert({
+          header: "NOUVEL ÉLÉMENT // ENQUÊTE",
+          title: gmNode.title,
+          subtitle: inv.title,
+          detail: (gmNode.body || "").slice(0, 120),
+          color: "#38bdf8",
+          sound: "title",
+          duration: 4500
+        });
+      }
+
+      resultExtra.node = promotedNode;
+      shouldSave = true;
+      break;
+    }
+
     case "revealGmConclusion": {
       const gmNode = inv.gmBoard.nodes.find((n) => n.id === data.gmNodeId && n.kind === "conclusion");
       if (!gmNode) return { ok: false, reason: "gm-conclusion-not-found" };
@@ -1780,7 +1973,11 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
         playerNode.updatedByName = actingUser?.name ?? "MJ";
         playerNode.updatedAt = Date.now();
       } else {
-        const slot = findFirstFreeSlot(inv.playerBoard.nodes, 840, 100);
+        const slot = findFirstFreeSlot(
+          [...inv.playerBoard.nodes, ...inv.gmBoard.nodes],
+          sanitizeCoord(gmNode.x, 840),
+          sanitizeCoord(gmNode.y, 100)
+        );
         playerNode = {
           id: foundry.utils.randomID(8),
           kind: "conclusion",
@@ -1884,6 +2081,13 @@ async function processInvestigationMutation({ action, data = {}, userId = null }
           inv.playerBoard.nodes = inv.playerBoard.nodes.filter((n) => !toRemove.has(n.id));
           inv.playerBoard.edges = inv.playerBoard.edges.filter(
             (e) => !toRemove.has(e.from) && !toRemove.has(e.to)
+          );
+          inv.gmBoard.edges = inv.gmBoard.edges.filter(
+            (e) =>
+              !toRemove.has(e.from) &&
+              !toRemove.has(e.to) &&
+              !toRemove.has(e.mergedOrigin?.from) &&
+              !toRemove.has(e.mergedOrigin?.to)
           );
         }
         for (const pNode of inv.playerBoard.nodes) {
