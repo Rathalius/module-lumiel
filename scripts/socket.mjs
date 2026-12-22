@@ -19,8 +19,6 @@ export const liveQuizProgress = new Map();
 export const SOCKET_EVENTS = {
   OPEN_QUIZ: "OPEN_QUIZ",
   OPEN_CUSTOM_QUIZ: "OPEN_CUSTOM_QUIZ",
-  OPEN_INVESTIGATION: "OPEN_INVESTIGATION",
-  INVESTIGATION_CONCLUSION_SUBMITTED: "INVESTIGATION_CONCLUSION_SUBMITTED",
   SYSTEM_ALERT: "SYSTEM_ALERT",
   SYSTEM_MESSAGE: "SYSTEM_MESSAGE",
   ADMIN_PLAYER_MESSAGE: "ADMIN_PLAYER_MESSAGE",
@@ -103,25 +101,6 @@ export function registerSocketListeners() {
         const isAssignedOrOwned = isTargetedUser || (!targetUserId && actor?.isOwner);
         if (!isAssignedOrOwned) return;
         game.modules.get(MODULE_ID)?.api?.openCustomQuiz?.(quizId, actor, { previewMode: false });
-        break;
-      }
-
-      case SOCKET_EVENTS.OPEN_INVESTIGATION: {
-        if (game.user.isGM) return;
-        const { investigationId, targetUserId } = payload;
-        if (targetUserId && targetUserId !== game.user.id) return;
-        game.modules.get(MODULE_ID)?.api?.openInvestigationBoard?.(investigationId ?? null);
-        break;
-      }
-
-      case SOCKET_EVENTS.INVESTIGATION_CONCLUSION_SUBMITTED: {
-        if (!game.user.isGM) return;
-        if (payload.alert) {
-          showSystemAlert(payload.alert);
-        }
-        if (payload.notification) {
-          ui.notifications?.info(payload.notification);
-        }
         break;
       }
 

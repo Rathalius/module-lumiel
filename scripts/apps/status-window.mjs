@@ -19,7 +19,6 @@ import {
 import { GmDashboardApp } from "./gm-dashboard.mjs";
 import { SystemMessageComposerApp } from "./system-message-composer.mjs";
 import { MessageHistoryApp } from "./message-history.mjs";
-import { InvestigationBoardApp } from "./investigation-board.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -51,7 +50,6 @@ export class StatusWindowApp extends HandlebarsApplicationMixin(ApplicationV2) {
       gmLaunchQuiz: StatusWindowApp.#onGmLaunchQuiz,
       gmSendMessage: StatusWindowApp.#onGmSendMessage,
       openMessageHistory: StatusWindowApp.#onOpenMessageHistory,
-      openInvestigationBoard: StatusWindowApp.#onOpenInvestigationBoard,
       openCharacterSheet: StatusWindowApp.#onOpenCharacterSheet
     }
   };
@@ -350,10 +348,6 @@ export class StatusWindowApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onOpenMessageHistory() {
     MessageHistoryApp.open();
-  }
-
-  static async #onOpenInvestigationBoard() {
-    InvestigationBoardApp.open();
   }
 
   static async #onOpenCharacterSheet() {

@@ -18,13 +18,14 @@ Module Foundry VTT (v14+ / `dnd5e` 6.x) conçu pour une campagne **Isekai dans u
    - **Rangs Isekai** (`???`, `F`, `E`, `D`, `C`, `B`, `A`, `S`, `SS`, `SSS`), **Titres débloquables** avec raretés, et **Note du Système** gérés par le MJ.
    - **Alertes holographiques animées + sons synthétiques** directement sur l'écran du joueur quand le MJ modifie son Rang ou lui attribue un Titre.
 
-3. **Console Administrateur MJ, Messagerie Bidirectionnelle, QCM Perso & Carte Mentale d'Enquête** :
+3. **Console Administrateur MJ, Messagerie Bidirectionnelle & QCM Perso** :
    - Suivi en temps réel de l'avancement des joueurs dans le QCM.
    - Envoi du QCM d'éveil en un clic à un joueur précis ou à tous les joueurs connectés.
    - **Messages du Système holographiques & Historique** : projection directe d'une fenêtre style « Fenêtre de Statut » chez un joueur précis ou tous les joueurs connectés (5 ambiances : Système, Quête, Récompense, Alerte, Anomalie), **historique persistant**, **réponses directes** et **demandes privées Joueur → Administrateur**.
    - **QCM Personnalisés (Skill Trees TheRipper93)** : créateur visuel avec glisser-déposer de Journaux *Skill Tree*, attribution automatique des droits **Propriétaire (`OWNER`)** au joueur gagnant et **exclusivité atomique** (un Arbre déjà obtenu par un joueur devient indisponible pour les autres).
-   - **Carte Mentale d'Enquête (Tableau en liège plein écran façon *Simple Quest* / *Silver Palace*)** : affichage **plein écran** basculable en mode fenêtre, tableau unique infini sans limites ni murs invisibles, **cartes redimensionnables librement** (poignée en bas à droite, double-clic pour réinitialiser), **molette fluide sur les cartes** (`Ctrl/Cmd + molette` pour zoomer), **fusion et défusion libre de cartes** (conserve liens, portraits et données), catégories **`PNJ`**, **`Suspect`** et **`Victime`** séparées avec **grands portraits** non rognés, **10 styles de fils avec contournement automatique des cartes** (ancrage intelligent 4 côtés et virages arrondis), **preuves liées aux objets Foundry** (sélection en inventaire PJ / monde, glisser-déposer direct sur le tableau et ouverture au-dessus du plein écran), punaises 3D, **Coffre commun inter-enquêtes**, **sélection multiple & déplacement groupé**, **aimantation (`20px`, inversable avec `Alt`)**, **journal d'activité**, et **Cheminement MJ Secret (A → B)** superposé en direct sur le Tableau Joueurs (cartes et fils des joueurs visibles en base protégée, ajout de cartes/fils secrets inter-calques, dévoilement en un clic) avec concordance souple.
    - Gestion des Rangs, des Titres (catalogue + création à la volée), des sources/compendiums de classes inclus/exclus, du message d'accueil du Système, de la synchronisation du Compendium des Classes Débiles et d'un mode **Aperçu MJ**.
+
+> **Note (`v2.0.0`)** : le **Tableau d'Enquête / Carte Mentale** a été déplacé dans un module indépendant compatible tous systèmes : **`module-enquete`** (`https://github.com/Rathalius/module-enquete`). Les paramètres historiques `module-lumiel.investigations` et `module-lumiel.investigationVault` restent conservés en lecture seule (cachés) afin d'assurer une migration automatique et sans perte vers `module-enquete`.
 
 ---
 
@@ -52,7 +53,6 @@ Module Foundry VTT (v14+ / `dnd5e` 6.x) conçu pour une campagne **Isekai dans u
 - **Boutons barre de scène (contrôles Token à gauche)** :
   - <i class="fa-solid fa-microchip"></i> **Fenêtre de Statut Isekai** (ou raccourci clavier `Shift + K`)
   - <i class="fa-solid fa-inbox"></i> **Transmissions Système / Contacter l'Admin** (ou raccourci `Shift + M`)
-  - <i class="fa-solid fa-magnifying-glass-chart"></i> **Carte Mentale d'Enquête** (ou raccourci `Shift + E`)
   - <i class="fa-solid fa-sliders"></i> **Console Système Lumiel (MJ)** (ou raccourci `Ctrl + Shift + L`)
   - <i class="fa-solid fa-tower-broadcast"></i> **Envoyer un Message Système (MJ)** (ou raccourci `Ctrl + Shift + M`)
 - **En-tête des fiches de personnage** (menu `⋯`) : accès direct à la **Fenêtre de Statut**, au **QCM d'Éveil (MJ)** et au **Message Système (MJ)**.
@@ -69,10 +69,6 @@ const lumiel = game.modules.get("module-lumiel").api;
 
 // Ouvrir ma Fenêtre de Statut (ou celle du token sélectionné)
 lumiel.openStatus();
-
-// Ouvrir ou projeter la Carte Mentale d'Enquête à tous les joueurs (MJ)
-lumiel.openInvestigationBoard();
-// lumiel.pushInvestigationToAllPlayers("<investigationId>");
 
 // Envoyer le QCM à tous les joueurs connectés (MJ)
 lumiel.pushQuizToAllPlayers();
